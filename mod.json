@@ -1,0 +1,14 @@
+{
+	"geode": "5.11.2",
+	"gd": {
+		"win": "*",
+		"android": "*",
+		"mac": "*",
+		"ios": "*"
+	},
+	"version": "v0.1.0",
+	"id": "yourname.ai-level-builder",
+	"name": "AI Level Builder",
+	"developer": "yourname",
+	"description": "Places objects in the editor from a text level pasted from the clipboard, with validation."
+}
