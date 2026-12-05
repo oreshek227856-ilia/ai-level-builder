@@ -275,7 +275,7 @@ inline std::string errorText(ParseResult const& r) {
 
 // Grid cell -> editor position (center of the cell). Row 0 sits on the ground.
 inline float cellToX(int gx) { return gx * kCell + kHalf; }
-inline float cellToY(int gy) { return gy * kCell + kHalf; }
+inline float cellToY(int gy) { return gy * kCell + kHalf + 90.f; }
 
 } // namespace lb
 
