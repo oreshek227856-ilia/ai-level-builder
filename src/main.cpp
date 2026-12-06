@@ -1,6 +1,7 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/EditorUI.hpp>
-
+#include "Sim.hpp"
+#include "DragButton.hpp"
 
 // Parser + validator for the text level format. No Geode dependency, so it can be unit-tested anywhere.
 //
