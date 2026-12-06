@@ -286,7 +286,7 @@ using namespace geode::prelude;
 class $modify(LBEditorUI, EditorUI) {
     bool init(LevelEditorLayer* editorLayer) {
         if (!EditorUI::init(editorLayer)) return false;
-
+/*
         auto spr = ButtonSprite::create("AI");
         auto btn = CCMenuItemSpriteExtra::create(spr, this, menu_selector(LBEditorUI::onAIBuild));
 
@@ -297,7 +297,14 @@ class $modify(LBEditorUI, EditorUI) {
         auto winSize = CCDirector::get()->getWinSize();
         menu->setPosition({winSize.width - 40.f, winSize.height - 90.f});
         this->addChild(menu, 100);
-
+*/
+        auto winSize = CCDirector::get()->getWinSize();
+        float bx = Mod::get()->getSavedValue<float>("ai-btn-x", winSize.width - 40.f);
+        float by = Mod::get()->getSavedValue<float>("ai-btn-y", winSize.height - 90.f);
+        auto spr = ButtonSprite::create("AI");
+        auto drag = DragButton::create(spr, ccp(bx, by), [this]() { this->onAIBuild(nullptr); });
+        drag->setID("ai-builder-button"_spr);
+        this->addChild(drag, 100);
         return true;
     }
 
