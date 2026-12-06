@@ -342,7 +342,7 @@ class $modify(LBEditorUI, EditorUI) {
 
         createQuickPopup(
             "AI Level Builder",
-            lb::summarize(result) + "\nPlace these objects in the editor?",
+            lb::sim::playText(result.objects) + lb::summarize(result) + "\nPlace these objects in the editor?",
             "Cancel", "Place",
             [objects, layer](FLAlertLayer*, bool place) {
                 if (!place) return;
