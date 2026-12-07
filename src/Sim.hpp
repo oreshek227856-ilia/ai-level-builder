@@ -293,6 +293,7 @@ inline std::string playText(const V& objects) {
         if (sk.size() > 60) sk = sk.substr(0, 57) + "...";
         s += "Not taken into account: " + sk + "\n";
     }
+    return s;
 }
 // Short popup summary (keeps the window small so its buttons stay on screen).
 template <class V>
