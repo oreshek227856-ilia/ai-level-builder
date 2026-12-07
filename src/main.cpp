@@ -67,6 +67,15 @@ inline const std::vector<ObjectDef>& objectTable() {
         {"speed_fast", 202, "portal"},
         {"speed_faster", 203, "portal"},
         {"speed_fastest", 1334, "portal"},
+        {"ball_portal", 47, "portal"},
+        {"spider_portal", 1331, "portal"},
+        {"mirror_on", 45, "portal"},
+        {"mirror_off", 46, "portal"},
+        {"yellow_pad", 35, "pad"},
+        {"green_orb", 1022, "orb"},
+        {"black_orb", 1330, "orb"},
+        {"dash_orb", 1704, "orb"},
+        {"pink_dash_orb", 1751, "orb"},
     };
     return t;
 }
