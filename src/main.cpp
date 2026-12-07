@@ -121,9 +121,10 @@ inline std::string scanIds(int lo, int hi) {
     for (int id = lo; id <= hi; ++id) {
         const char* frame = ObjectToolbox::sharedState()->intKeyToFrame(id);
         if (!frame || !*frame || std::string(frame).find("emptyFrame") != std::string::npos) continue;
-        GameObject* o = GameObject::createWithKey(id);
+               GameObject* o = layer->createObject(id, ccp(15.f, 105.f), false);
         if (!o) continue;
         byType[static_cast<int>(o->m_objectType)].push_back(id);
+        layer->removeObject(o, true);
     }
     std::string s = "scan " + std::to_string(lo) + ".." + std::to_string(hi) + "\n";
     for (auto const& kv : byType) {
