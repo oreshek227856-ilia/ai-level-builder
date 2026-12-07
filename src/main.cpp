@@ -116,7 +116,8 @@ struct ParseResult {
 };
 
 // Debug helper: "scan_ids [from] [to]" returns a compact list of which IDs exist and their object types.
-inline std::string scanIds(int lo, int hi) {
+inline std::string scanIds(int lo, int hi) {    auto* layer = LevelEditorLayer::get();
+    if (!layer) return "open the level editor first\n";
     std::map<int, std::vector<int>> byType;
     for (int id = lo; id <= hi; ++id) {
         const char* frame = ObjectToolbox::sharedState()->intKeyToFrame(id);
