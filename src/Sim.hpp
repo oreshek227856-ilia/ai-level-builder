@@ -275,16 +275,7 @@ inline std::string playText(const V& objects) {
     for (auto const& o : objects) objs.push_back({std::string(o.name), o.gx, o.gy});
     if (objs.empty()) return "";
 
-    Result exact = check(objs, 0.f);
-    std::string s;
-    if (!exact.ok) {
-        s = "Playability: NOT passable near cell " + std::to_string(static_cast<int>(exact.failX)) +
-            " (" + exact.why + ")\n";
-    } else {
-        Result safe = check(objs, 0.25f);
-        s = safe.ok ? "Playability: passable, comfortable timing\n"
-                    : "Playability: passable, but VERY tight timing\n";
-    }
+ 
         Result exact = check(objs, 0.f);
     bool partial = !exact.skipped.empty();
     std::string s;
