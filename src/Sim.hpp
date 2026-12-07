@@ -288,8 +288,11 @@ inline std::string playText(const V& objects) {
         s = partial ? "Playability: checked only partly (" + base + " for cube parts)\n"
                     : "Playability: " + base + "\n";
     }
-    if (partial) s += "Not taken into account: " + exact.skipped + "\n";
-    return s;
+        if (partial) {
+        std::string sk = exact.skipped;
+        if (sk.size() > 60) sk = sk.substr(0, 57) + "...";
+        s += "Not taken into account: " + sk + "\n";
+    }
 }
 // Short popup summary (keeps the window small so its buttons stay on screen).
 template <class V>
