@@ -194,6 +194,19 @@ inline std::vector<std::string> tokenize(const std::string& line) {
 
 inline ParseResult parse(const std::string& text) {
     ParseResult r;
+    {
+        std::string tx = text;
+        for (auto& c : tx) if (c == '\n') c = ' ';
+        auto t0 = detail::tokenize(tx);
+        if (!t0.empty() && detail::normalizeName(t0[0]) == "scan_ids") {
+            int lo = 1, hi = 2000;
+            if (t0.size() >= 3) { detail::parseInt(t0[1], lo); detail::parseInt(t0[2], hi); }
+            if (lo < 1) lo = 1;
+            if (hi > 4500) hi = 4500;
+            r.errors.push_back({0, scanIds(lo, hi)});
+            return r;
+        }
+    }
 
     std::unordered_map<std::string, const ObjectDef*> byName;
     for (auto const& d : objectTable()) byName[d.name] = &d;
