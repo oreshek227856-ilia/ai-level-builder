@@ -316,5 +316,6 @@ inline std::string shortSummary(const V& objects) {
     if (other) s += ", other " + std::to_string(other);
     return s + "\n";
 }
+
 } // namespace sim
 } // namespace lb
