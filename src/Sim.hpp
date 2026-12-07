@@ -291,6 +291,27 @@ inline std::string playText(const V& objects) {
     if (partial) s += "Not taken into account: " + exact.skipped + "\n";
     return s;
 }
-
+// Short popup summary (keeps the window small so its buttons stay on screen).
+template <class V>
+inline std::string shortSummary(const V& objects) {
+    int blocks = 0, spikes = 0, orbs = 0, pads = 0, portals = 0, other = 0, maxX = 0;
+    for (auto const& o : objects) {
+        std::string n = std::string(o.name);
+        if (o.gx > maxX) maxX = o.gx;
+        if (n.find("portal") != std::string::npos || n.rfind("speed_", 0) == 0 ||
+            n.rfind("gravity_", 0) == 0 || n.rfind("size_", 0) == 0 || n.rfind("dual_", 0) == 0 ||
+            n.rfind("mirror_", 0) == 0) ++portals;
+        else if (n.find("orb") != std::string::npos) ++orbs;
+        else if (n.find("pad") != std::string::npos) ++pads;
+        else if (n.find("spike") != std::string::npos) ++spikes;
+        else if (n == "block" || n == "slope") ++blocks;
+        else ++other;
+    }
+    std::string s = std::to_string(objects.size()) + " objects, length " + std::to_string(maxX + 1) + " cells\n";
+    s += "blocks " + std::to_string(blocks) + ", spikes " + std::to_string(spikes) + ", orbs " +
+         std::to_string(orbs) + ", pads " + std::to_string(pads) + ", portals " + std::to_string(portals);
+    if (other) s += ", other " + std::to_string(other);
+    return s + "\n";
+}
 } // namespace sim
 } // namespace lb
