@@ -192,12 +192,28 @@ inline ParseResult parse(const std::string& text) {
         }
 
         auto name = detail::normalizeName(toks[0]);
-        auto it = byName.find(name);
-        if (it == byName.end()) {
-            r.errors.push_back({ln, "unknown object '" + toks[0] + "'"});
-            continue;
+const ObjectDef* def = nullptr;
+auto it = byName.find(name);
+if (it != byName.end()) {
+    def = it->second;
+} else {
+    // raw ID: "id123" places any object with that ID
+    int rawId = 0;
+    if (name.size() > 2 && name.rfind("id", 0) == 0 && detail::parseInt(name.substr(2), rawId) &&
+        rawId >= 1 && rawId <= 4500) {
+        static std::map<int, std::pair<std::string, ObjectDef>> rawDefs;
+        auto& slot = rawDefs[rawId];
+        if (slot.first.empty()) {
+            slot.first = "id" + std::to_string(rawId);
+            slot.second = ObjectDef{nullptr, rawId, "other"};
+            slot.second.name = slot.first.c_str();
         }
-        const ObjectDef* def = it->second;
+        def = &slot.second;
+    } else {
+        r.errors.push_back({ln, "unknown object '" + toks[0] + "'"});
+        continue;
+    }
+}
 
         int x1, x2, y1, y2;
         if (!detail::parseRange(toks[1], x1, x2)) {
