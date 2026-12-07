@@ -1,6 +1,6 @@
 #pragma once
 // Playability checker for the AI Level Builder mod.
-// Approximate cube physics (1x speed). No Geode dependency, so it can be unit-tested anywhere.
+// Approximate cube physics. No Geode dependency, so it can be unit-tested anywhere.
 //
 // It tries every possible moment to press "jump" and looks for a path to the end.
 // "Passable" means a path exists in this model. Real Geometry Dash can differ a little.
@@ -39,6 +39,15 @@ namespace detail {
 inline bool isSolid(const std::string& n) { return n == "block" || n.rfind("block_", 0) == 0; }
 // Small/low spike variants are treated as full spikes: the check is stricter than the game.
 inline bool isSpike(const std::string& n) { return n == "spike" || n.rfind("spike_", 0) == 0; }
+// Cube speed in game units per second for speed portals (0 = not a speed portal).
+inline float speedUnits(const std::string& n) {
+    if (n == "speed_slow") return 251.16f;
+    if (n == "speed_normal") return 311.58f;
+    if (n == "speed_fast") return 387.42f;
+    if (n == "speed_faster") return 468.0f;
+    if (n == "speed_fastest") return 576.0f;
+    return 0.f;
+}
 inline float orbPower(const std::string& n) {
     if (n == "yellow_orb") return 1.0f;
     if (n == "pink_orb") return 0.72f;
@@ -90,6 +99,7 @@ inline Result check(const std::vector<Obj>& objs, float margin) {
     std::vector<Thing> orbs, pads;
     std::unordered_map<int, std::vector<int>> orbCol, padCol;
     std::unordered_set<std::string> skipped;
+    std::vector<std::pair<int, float>> speedPts;   // portal cell, cells per frame
     int maxX = 0;
 
     for (auto const& o : objs) {
@@ -104,6 +114,8 @@ inline Result check(const std::vector<Obj>& objs, float margin) {
         } else if (padPower(o.name) > 0.f) {
             padCol[o.x].push_back(static_cast<int>(pads.size()));
             pads.push_back({o.x, o.y, padPower(o.name)});
+        } else if (speedUnits(o.name) > 0.f) {
+            speedPts.push_back({o.x, speedUnits(o.name) / 30.f / 60.f});
         } else {
             skipped.insert(o.name);
         }
@@ -114,7 +126,20 @@ inline Result check(const std::vector<Obj>& objs, float margin) {
     }
 
     float endX = static_cast<float>(maxX) + 6.f;
-    int frames = static_cast<int>((endX - kStartX) / kSpeed) + 1;
+    std::sort(speedPts.begin(), speedPts.end());
+    // xs[f] = cube x at the start of frame f (speed portals change the step)
+    std::vector<float> xs;
+    xs.push_back(kStartX);
+    {
+        float cs = kSpeed;
+        size_t si = 0;
+        while (xs.back() < endX && xs.size() < 30000) {
+            float x = xs.back();
+            while (si < speedPts.size() && x >= static_cast<float>(speedPts[si].first)) cs = speedPts[si++].second;
+            xs.push_back(x + cs);
+        }
+    }
+    int frames = static_cast<int>(xs.size()) - 1;
 
     auto hitSolid = [&](float px, float py, int* outY) -> bool {
         const float e = 1e-6f;
@@ -164,7 +189,7 @@ inline Result check(const std::vector<Obj>& objs, float margin) {
 
     // returns false if the cube died; sets *why
     auto step = [&](State& s, bool press, int f, const char** why) -> bool {
-        float x0 = kStartX + f * kSpeed;
+        float x0 = xs[f];
         float y = s.y, vy = s.vy;
         bool gr = s.gr;
 
@@ -195,7 +220,7 @@ inline Result check(const std::vector<Obj>& objs, float margin) {
             gr = false;
         }
 
-        float dx = kSpeed / kSub;
+        float dx = (xs[f + 1] - xs[f]) / kSub;
         for (int k = 0; k < kSub; ++k) {
             float x = x0 + dx * (k + 1);
             if (hitSolid(x, y, nullptr)) {
@@ -240,7 +265,7 @@ inline Result check(const std::vector<Obj>& objs, float margin) {
         for (auto const& st : cur) {
             for (int p = 0; p < 2; ++p) {
                 bool press = p == 1;
-                if (press && !st.gr && orbHere(kStartX + f * kSpeed, st.y, st.lastOrb) < 0) continue;
+                if (press && !st.gr && orbHere(xs[f], st.y, st.lastOrb) < 0) continue;
                 State ns = st;
                 const char* why = "spike";
                 if (!step(ns, press, f, &why)) {
@@ -249,7 +274,7 @@ inline Result check(const std::vector<Obj>& objs, float margin) {
                 }
                 // walked off a ledge?
                 if (ns.gr && ns.y > 0) {
-                    float px = kStartX + (f + 1) * kSpeed;
+                    float px = xs[f + 1];
                     if (!hitSolid(px, ns.y - 0.02f, nullptr)) ns.gr = false;
                 }
                 if (seen.insert(stateKey(ns)).second) nxt.push_back(ns);
@@ -257,7 +282,7 @@ inline Result check(const std::vector<Obj>& objs, float margin) {
         }
         if (nxt.empty()) {
             res.ok = false;
-            res.failX = kStartX + f * kSpeed + 0.5f;
+            res.failX = xs[f] + 0.5f;
             res.why = lastWhy;
             return res;
         }
@@ -276,8 +301,7 @@ inline std::string playText(const V& objects) {
     for (auto const& o : objects) objs.push_back({std::string(o.name), o.gx, o.gy});
     if (objs.empty()) return "";
 
- 
-        Result exact = check(objs, 0.f);
+    Result exact = check(objs, 0.f);
     bool partial = !exact.skipped.empty();
     std::string s;
     if (!exact.ok) {
@@ -289,13 +313,14 @@ inline std::string playText(const V& objects) {
         s = partial ? "Playability: checked only partly (" + base + " for cube parts)\n"
                     : "Playability: " + base + "\n";
     }
-        if (partial) {
+    if (partial) {
         std::string sk = exact.skipped;
         if (sk.size() > 60) sk = sk.substr(0, 57) + "...";
         s += "Not taken into account: " + sk + "\n";
     }
     return s;
 }
+
 // Short popup summary (keeps the window small so its buttons stay on screen).
 template <class V>
 inline std::string shortSummary(const V& objects) {
@@ -309,7 +334,7 @@ inline std::string shortSummary(const V& objects) {
         else if (n.find("orb") != std::string::npos) ++orbs;
         else if (n.find("pad") != std::string::npos) ++pads;
         else if (n.find("spike") != std::string::npos) ++spikes;
-        else if (n == "block" || n == "slope") ++blocks;
+        else if (n.rfind("block", 0) == 0 || n.rfind("slab", 0) == 0 || n == "slope") ++blocks;
         else ++other;
     }
     std::string s = std::to_string(objects.size()) + " objects, length " + std::to_string(maxX + 1) + " cells\n";
