@@ -36,8 +36,9 @@ constexpr float kStartX = -4.f;
 
 namespace detail {
 
-inline bool isSolid(const std::string& n) { return n == "block"; }
-inline bool isSpike(const std::string& n) { return n == "spike"; }
+inline bool isSolid(const std::string& n) { return n == "block" || n.rfind("block_", 0) == 0; }
+// Small/low spike variants are treated as full spikes: the check is stricter than the game.
+inline bool isSpike(const std::string& n) { return n == "spike" || n.rfind("spike_", 0) == 0; }
 inline float orbPower(const std::string& n) {
     if (n == "yellow_orb") return 1.0f;
     if (n == "pink_orb") return 0.72f;
