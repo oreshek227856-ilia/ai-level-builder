@@ -239,15 +239,20 @@ auto it = byName.find(name);
 if (it != byName.end()) {
     def = it->second;
 } else {
-    // raw ID: "id123" places any object with that ID
+    // raw ID: "id123" places any object with that ID (kind comes from the scanned catalog)
     int rawId = 0;
     if (name.size() > 2 && name.rfind("id", 0) == 0 && detail::parseInt(name.substr(2), rawId) &&
         rawId >= 1 && rawId <= 4500) {
+        const char* rk = kindOfId(rawId);
+        if (!rk) {
+            r.errors.push_back({ln, "id " + std::to_string(rawId) + " does not exist"});
+            continue;
+        }
         static std::map<int, std::pair<std::string, ObjectDef>> rawDefs;
         auto& slot = rawDefs[rawId];
         if (slot.first.empty()) {
             slot.first = "id" + std::to_string(rawId);
-            slot.second = ObjectDef{nullptr, rawId, "other"};
+            slot.second = ObjectDef{nullptr, rawId, rk};
             slot.second.name = slot.first.c_str();
         }
         def = &slot.second;
