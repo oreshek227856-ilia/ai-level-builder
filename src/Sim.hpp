@@ -1,6 +1,6 @@
 #pragma once
 // Playability checker for the AI Level Builder mod.
-// Approximate cube physics. No Geode dependency, so it can be unit-tested anywhere.
+// Approximate cube physics (1x speed). No Geode dependency, so it can be unit-tested anywhere.
 //
 // It tries every possible moment to press "jump" and looks for a path to the end.
 // "Passable" means a path exists in this model. Real Geometry Dash can differ a little.
@@ -36,6 +36,10 @@ constexpr float kStartX = -4.f;
 
 namespace detail {
 
+// Color triggers made by the color commands: they do not affect the cube.
+inline bool isColorTrigger(const std::string& n) {
+    return n == "id29" || n == "id30" || n == "id105" || n == "id899";
+}
 inline bool isSolid(const std::string& n) { return n == "block" || n.rfind("block_", 0) == 0; }
 // Small/low spike variants are treated as full spikes: the check is stricter than the game.
 inline bool isSpike(const std::string& n) { return n == "spike" || n.rfind("spike_", 0) == 0; }
@@ -116,6 +120,8 @@ inline Result check(const std::vector<Obj>& objs, float margin) {
             pads.push_back({o.x, o.y, padPower(o.name)});
         } else if (speedUnits(o.name) > 0.f) {
             speedPts.push_back({o.x, speedUnits(o.name) / 30.f / 60.f});
+        } else if (isColorTrigger(o.name)) {
+            // color trigger: nothing to simulate
         } else {
             skipped.insert(o.name);
         }
@@ -293,7 +299,7 @@ inline Result check(const std::vector<Obj>& objs, float margin) {
     return res;
 }
 
-// Human-readable line(s) for the confirm popup. Elements need .name, .gx, .gy.
+// Human-readable line(s) for the confirm popup. T must have .name (string-like), .gx, .gy.
 template <class V>
 inline std::string playText(const V& objects) {
     std::vector<Obj> objs;
@@ -324,11 +330,12 @@ inline std::string playText(const V& objects) {
 // Short popup summary (keeps the window small so its buttons stay on screen).
 template <class V>
 inline std::string shortSummary(const V& objects) {
-    int blocks = 0, spikes = 0, orbs = 0, pads = 0, portals = 0, other = 0, maxX = 0;
+    int blocks = 0, spikes = 0, orbs = 0, pads = 0, portals = 0, other = 0, colors = 0, maxX = 0;
     for (auto const& o : objects) {
         std::string n = std::string(o.name);
         if (o.gx > maxX) maxX = o.gx;
-        if (n.find("portal") != std::string::npos || n.rfind("speed_", 0) == 0 ||
+        if (detail::isColorTrigger(n)) ++colors;
+        else if (n.find("portal") != std::string::npos || n.rfind("speed_", 0) == 0 ||
             n.rfind("gravity_", 0) == 0 || n.rfind("size_", 0) == 0 || n.rfind("dual_", 0) == 0 ||
             n.rfind("mirror_", 0) == 0) ++portals;
         else if (n.find("orb") != std::string::npos) ++orbs;
@@ -341,6 +348,7 @@ inline std::string shortSummary(const V& objects) {
     s += "blocks " + std::to_string(blocks) + ", spikes " + std::to_string(spikes) + ", orbs " +
          std::to_string(orbs) + ", pads " + std::to_string(pads) + ", portals " + std::to_string(portals);
     if (other) s += ", other " + std::to_string(other);
+    if (colors) s += ", colors " + std::to_string(colors);
     return s + "\n";
 }
 
