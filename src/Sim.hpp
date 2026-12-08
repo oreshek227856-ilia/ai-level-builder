@@ -38,7 +38,8 @@ namespace detail {
 
 // Color triggers made by the color commands: they do not affect the cube.
 inline bool isColorTrigger(const std::string& n) {
-    return n == "id29" || n == "id30" || n == "id105" || n == "id899";
+    return n == "id29" || n == "id30" || n == "id105" || n == "id899" || n == "id915" ||
+           n == "id744" || n == "id900";
 }
 inline bool isSolid(const std::string& n) { return n == "block" || n.rfind("block_", 0) == 0; }
 // Small/low spike variants are treated as full spikes: the check is stricter than the game.
