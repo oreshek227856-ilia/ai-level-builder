@@ -79,7 +79,7 @@ inline const std::vector<ObjectDef>& objectTable() {
         {"block_2", 2, "solid"},
         {"block_3", 3, "solid"},
         {"block_4", 4, "solid"},
-        {"block_5", 5, "solid"},
+        {"deco_5", 5, "decor"},
         {"block_6", 6, "solid"},
         {"block_7", 7, "solid"},
         {"slab_40", 40, "solid"},
