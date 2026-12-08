@@ -3,6 +3,7 @@
 #include "Sim.hpp"
 #include "DragButton.hpp"
 #include "Catalog.hpp"
+#include "Colors.hpp"
 // Parser + validator for the text level format. No Geode dependency, so it can be unit-tested anywhere.
 //
 // Format, one object per line:
