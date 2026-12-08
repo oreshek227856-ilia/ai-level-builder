@@ -147,10 +147,13 @@ inline std::string errLine(const std::string& msg) {
 
 // trigger object id for a channel (old per-channel triggers need no channel field)
 inline int triggerId(int ch) {
-    if (ch == 1000) return 29;
-    if (ch == 1001) return 30;
-    if (ch == 1004) return 105;
-    return 899;
+    if (ch == 1000) return 29;    // BG
+    if (ch == 1001) return 30;    // ground
+    if (ch == 1002) return 915;   // line
+    if (ch == 1003) return 744;   // 3D line
+    if (ch == 1004) return 105;   // objects
+    if (ch == 1009) return 900;   // ground 2
+    return 899;                   // everything else: general color trigger + channel number
 }
 
 // Is this the first word of a color command? On success *chan (0 = taken from the next word).
@@ -286,7 +289,7 @@ class $modify(LBColorsEditorLayer, LevelEditorLayer) {
             eo->m_opacity = p.opacity;
             eo->m_usesBlending = p.blend;
             eo->m_tintGround = false;
-            if (id == 899) eo->m_targetGroupID = p.channel;
+            if (id == 899) eo->m_targetGroupID = p.channel;   // old per-channel triggers need no channel
             geode::log::info("AI Level Builder: color trigger id {} channel {} rgb {} {} {}", id, p.channel, p.r, p.g, p.b);
         } else {
             geode::log::warn("AI Level Builder: object {} is not an EffectGameObject, color not applied", id);
