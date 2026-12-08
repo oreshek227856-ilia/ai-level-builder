@@ -406,7 +406,7 @@ class $modify(LBEditorUI, EditorUI) {
             return;
         }
 
-        auto result = lb::parse(text);
+        auto result = lb::parse(lb::colors::rewrite(text));
 
         if (!result.ok()) {
             auto full = lb::errorText(result);
