@@ -274,7 +274,12 @@ inline std::string rewrite(const std::string& text) {
 // Applies the color settings to a color trigger the moment the editor creates it.
 class $modify(LBColorsEditorLayer, LevelEditorLayer) {
     GameObject* createObject(int id, cocos2d::CCPoint pos, bool undo) {
-        GameObject* obj = LevelEditorLayer::createObject(id, pos, undo);
+        // Jump pads (yellow 35, blue 67, pink 140, red 1332) are drawn in the middle of
+        // their cell, so they looked like they floated. Drop them to the cell bottom.
+        constexpr float kPadDrop = 12.f;   // game units; 30 units = 1 cell
+        cocos2d::CCPoint placeAt = pos;
+        if (id == 35 || id == 67 || id == 140 || id == 1332) placeAt.y -= kPadDrop;
+        GameObject* obj = LevelEditorLayer::createObject(id, placeAt, undo);
         auto& pend = lb::colors::pending();
         if (!obj || pend.empty()) return obj;
         int gx = static_cast<int>(std::lround((pos.x - 15.f) / 30.f));
