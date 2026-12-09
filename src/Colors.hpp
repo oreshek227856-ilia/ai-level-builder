@@ -25,6 +25,35 @@
 #include <Geode/modify/LevelEditorLayer.hpp>
 #endif
 
+
+#ifndef LB_NO_GEODE
+namespace lb {
+// One-time measuring tool: for every object id 1..2000 of type solid(0), hazard(2) or slope(25)
+// it asks the game for the real hitbox and copies a compact table to the clipboard.
+// Line format: id:type:width:height:radius:boxOffsetX:boxOffsetY:rectW:rectH:rectDX:rectDY
+inline std::string scanBoxes() {
+    std::ostringstream o;
+    int n = 0;
+    for (int id = 1; id <= 2000; ++id) {
+        GameObject* g = GameObject::createWithKey(id);
+        if (!g) continue;
+        int t = static_cast<int>(g->m_objectType);
+        if (t != 0 && t != 2 && t != 25) continue;
+        g->setPosition(cocos2d::CCPoint(1000.f, 1000.f));
+        cocos2d::CCRect r = g->getObjectRect();
+        o << id << ':' << t << ':' << g->m_width << ':' << g->m_height << ':' << g->m_objectRadius << ':'
+          << g->m_customBoxOffset.x << ':' << g->m_customBoxOffset.y << ':'
+          << r.size.width << ':' << r.size.height << ':' << (r.origin.x - 1000.f) << ':' << (r.origin.y - 1000.f) << '\n';
+        ++n;
+    }
+    std::string res = o.str();
+    geode::utils::clipboard::write(res);
+    geode::log::info("AI Level Builder: scan_boxes measured {} objects", n);
+    return res;
+}
+}
+#endif
+
 namespace lb {
 namespace colors {
 
@@ -176,6 +205,13 @@ inline bool isCommand(const std::string& n, int* chan) {
 // so the line count (and line numbers in error messages) never change.
 inline std::string rewrite(const std::string& text) {
     pending().clear();
+#ifndef LB_NO_GEODE
+    {   // measuring command: a text that is just "scan_boxes" measures all blocks/spikes
+        std::string t = text;
+        t.erase(std::remove_if(t.begin(), t.end(), [](unsigned char c) { return std::isspace(c) != 0; }), t.end());
+        if (t == "scan_boxes") { lb::scanBoxes(); return "# scan_boxes done, result is in the clipboard\n"; }
+    }
+#endif
     std::map<int, int> perX;   // how many triggers are already at this x (they get different y)
     std::string out;
     out.reserve(text.size() + 64);
