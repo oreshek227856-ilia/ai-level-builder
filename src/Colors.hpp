@@ -31,6 +31,24 @@
 
 #ifndef LB_NO_GEODE
 namespace lb {
+// One-time tool: texture (frame) name of every object id 1..2000, copied to the clipboard as
+// "id:frame" lines. The names show which family an object belongs to (blocks, outlines, decorations...).
+inline std::string scanNames() {
+    std::ostringstream o;
+    auto* tb = ObjectToolbox::sharedState();
+    int n = 0;
+    for (int id = 1; id <= 2000; ++id) {
+        const char* f = tb ? tb->intKeyToFrame(id) : nullptr;
+        if (!f || !*f) continue;
+        o << id << ':' << f << '\n';
+        ++n;
+    }
+    std::string res = o.str();
+    geode::utils::clipboard::write(res);
+    geode::log::info("AI Level Builder: scan_names listed {} objects", n);
+    return res;
+}
+
 // One-time measuring tool: for every object id 1..2000 of type solid(0), hazard(2) or slope(25)
 // it asks the game for the real hitbox and copies a compact table to the clipboard.
 // Line format: id:type:width:height:radius:boxOffsetX:boxOffsetY:rectW:rectH:rectDX:rectDY
@@ -220,6 +238,7 @@ inline std::string rewrite(const std::string& text) {
         std::string t = text;
         t.erase(std::remove_if(t.begin(), t.end(), [](unsigned char c) { return std::isspace(c) != 0; }), t.end());
         if (t == "scan_boxes") { lb::scanBoxes(); return "# scan_boxes done, result is in the clipboard\n"; }
+        if (t == "scan_names") { lb::scanNames(); return "# scan_names done, result is in the clipboard\n"; }
     }
 #endif
     std::map<int, int> perX;   // how many triggers are already at this x (they get different y)
