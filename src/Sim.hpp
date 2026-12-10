@@ -60,10 +60,11 @@ inline bool isColorTrigger(const std::string& n) {
     return n == "id29" || n == "id30" || n == "id105" || n == "id899" || n == "id915" ||
            n == "id744" || n == "id900";
 }
+inline int rawIdType(const std::string& n);
 inline bool isSolid(const std::string& n) { return n == "block" || n.rfind("block_", 0) == 0; }
 // Spike variants: the hitbox comes from the measured size of the id (Boxes.hpp).
 inline bool isSpike(const std::string& n) { return n == "spike" || n.rfind("spike_", 0) == 0; }
-inline bool isSlope(const std::string& n) { return n == "slope" || n == "id289"; }
+inline bool isSlope(const std::string& n) { return n == "slope" || n == "id289" || rawIdType(n) == 25; }
 inline bool isDecor(const std::string& n) { return n.rfind("deco_", 0) == 0; }
 inline bool isSlab(const std::string& n) { return n.rfind("slab_", 0) == 0; }
 inline bool isSaw(const std::string& n) { return n.rfind("saw_", 0) == 0; }
@@ -187,8 +188,12 @@ struct Thing {
     float power;
 };
 
+// A right-triangle slope inside the box [x, x+w] x [y, y+h] (cells). rot 0: rises to the right,
+// 90: falls to the right (floor slopes); 180, 270: the same shapes on the ceiling.
 struct Slope {
-    int x, y, rot;
+    float x, y, w, h;
+    int rot;
+    float k;   // steepness h / w
 };
 
 struct State {
@@ -250,8 +255,21 @@ inline Result check(const std::vector<Obj>& objs, float margin) {
             if (o.rot != 0 && o.rot != 90 && o.rot != 180 && o.rot != 270) {
                 skipped.insert(o.name + "(rotation?)");
             } else {
-                slopeCol[o.x].push_back(static_cast<int>(slopes.size()));
-                slopes.push_back({o.x, o.y, o.rot});
+                // size from the measured table (the box of the unrotated slope), bottom-aligned in the cell
+                int sid = idOfName(o.name);
+                float w = 30.f, h = 30.f;
+                if (sid <= 0 || !boxes::dims(sid, &w, &h)) { w = 30.f; h = 30.f; }
+                if (sid != 289 && sid > 0 && !(w == 30.f && h == 30.f)) ++res.approx;   // other shapes: geometry assumed
+                float dx = 0.f, dy = 0.f;
+                boxes::alignShift(w, h, o.rot, &dx, &dy);
+                float ww = (o.rot == 90 || o.rot == 270) ? h : w;
+                float hh = (o.rot == 90 || o.rot == 270) ? w : h;
+                float cx = o.x + 0.5f + dx, cy = o.y + 0.5f + dy;
+                Slope sl{cx - ww / 60.f, cy - hh / 60.f, ww / 30.f, hh / 30.f, o.rot, hh / ww};
+                int idx = static_cast<int>(slopes.size());
+                slopes.push_back(sl);
+                for (int c = static_cast<int>(std::floor(sl.x)); c <= static_cast<int>(std::floor(sl.x + sl.w)); ++c)
+                    slopeCol[c].push_back(idx);
             }
         } else if (isSpike(o.name) || isSaw(o.name)) {
             bool kn = true;
@@ -359,16 +377,16 @@ inline Result check(const std::vector<Obj>& objs, float margin) {
 
     // Floor-slope top under the cube (valid = false when the cube's x-span misses the cell).
     auto slopeTop = [&](const Slope& s, float px, bool* valid) -> float {
-        *valid = px + 1 > s.x + kE && px < s.x + 1 - kE;
+        *valid = px + 1 > s.x + kE && px < s.x + s.w - kE;
         if (!*valid) return 0.f;
-        if (s.rot == 0) return s.y + std::min(1.f, px + 1 - s.x);
-        return s.y + 1 - std::max(0.f, px - s.x);
+        if (s.rot == 0) return s.y + s.h * std::min(1.f, (px + 1 - s.x) / s.w);
+        return s.y + s.h * (1.f - std::max(0.f, (px - s.x) / s.w));
     };
     auto slopeUnder = [&](const Slope& s, float px, bool* valid) -> float {
-        *valid = px + 1 > s.x + kE && px < s.x + 1 - kE;
+        *valid = px + 1 > s.x + kE && px < s.x + s.w - kE;
         if (!*valid) return 0.f;
-        if (s.rot == 180) return s.y + std::max(0.f, px - s.x);
-        return s.y + 1 - std::min(1.f, px + 1 - s.x);
+        if (s.rot == 180) return s.y + s.h * std::max(0.f, (px - s.x) / s.w);
+        return s.y + s.h * (1.f - std::min(1.f, (px + 1 - s.x) / s.w));
     };
     auto isFloorSlope = [](const Slope& s) { return s.rot == 0 || s.rot == 90; };
 
@@ -398,7 +416,7 @@ inline Result check(const std::vector<Obj>& objs, float margin) {
                 float h = slopeTop(s, px, &v);
                 if (v && h <= py + 1e-4f && h > best) {
                     best = h;
-                    *rate = (s.rot == 0) ? frameSpeed : -frameSpeed;
+                    *rate = (s.rot == 0) ? frameSpeed * s.k : -frameSpeed * s.k;
                 }
             }
         }
@@ -422,7 +440,7 @@ inline Result check(const std::vector<Obj>& objs, float margin) {
                     // overlap: cube bottom below the slope top and cube top above the cell bottom
                     if (py < top - kE && py + 1 > s.y + kE) {
                         float lift = top - py;
-                        if (horizontalMove && lift > climbEps) {
+                        if (horizontalMove && lift > climbEps * std::max(1.f, s.k)) {
                             h.any = true;
                             h.wall = true;
                             return h;
@@ -431,13 +449,13 @@ inline Result check(const std::vector<Obj>& objs, float margin) {
                         h.climbed = true;
                         if (top > h.y) {
                             h.y = top;
-                            h.rate = (s.rot == 0) ? frameSpeed : -frameSpeed;
+                            h.rate = (s.rot == 0) ? frameSpeed * s.k : -frameSpeed * s.k;
                         }
                     }
                 } else {
                     float under = slopeUnder(s, px, &v);
                     if (!v) continue;
-                    if (py + 1 > under + kE && py < s.y + 1 - kE) {
+                    if (py + 1 > under + kE && py < s.y + s.h - kE) {
                         h.any = true;
                         if (horizontalMove) {
                             h.wall = true;
