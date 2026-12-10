@@ -6,7 +6,8 @@
 // "Passable" means a path exists in this model. Real Geometry Dash can differ a little.
 //
 // What the model knows:
-//   blocks, spikes, orbs (yellow/pink/red), pads (yellow/pink/red), speed portals,
+//   blocks, slabs and every other solid with its measured size (Boxes.hpp), spikes and saws,
+//   orbs (yellow/pink/red), pads (yellow/pink/red), speed portals,
 //   45-degree slopes (id 289, name "slope") in all 4 rotations,
 //   any other solid / hazard / decoration object given as idNNN (approximated, see playText).
 // What it does NOT know is listed to the user as "Not taken into account".
@@ -19,6 +20,7 @@
 #include <unordered_set>
 #include <vector>
 
+#include "Boxes.hpp"
 #include "Catalog.hpp"
 
 namespace lb {
@@ -44,6 +46,7 @@ constexpr float kV0 = 11.180032f / 30.f;          // jump speed, cells per frame
 constexpr float kG = 0.958199f / 30.f;            // gravity, cells per frame^2
 constexpr int kSub = 4;                           // substeps per frame
 constexpr float kStartX = -4.f;
+constexpr float kSlopeLaunch = 1.5f;              // vertical speed leaving an up-slope = 1.5 x its climb rate
 
 namespace detail {
 
@@ -53,10 +56,67 @@ inline bool isColorTrigger(const std::string& n) {
            n == "id744" || n == "id900";
 }
 inline bool isSolid(const std::string& n) { return n == "block" || n.rfind("block_", 0) == 0; }
-// Small/low spike variants are treated as full spikes: the check is stricter than the game.
+// Spike variants: the hitbox comes from the measured size of the id (Boxes.hpp).
 inline bool isSpike(const std::string& n) { return n == "spike" || n.rfind("spike_", 0) == 0; }
 inline bool isSlope(const std::string& n) { return n == "slope" || n == "id289"; }
 inline bool isDecor(const std::string& n) { return n.rfind("deco_", 0) == 0; }
+inline bool isSlab(const std::string& n) { return n.rfind("slab_", 0) == 0; }
+inline bool isSaw(const std::string& n) { return n.rfind("saw_", 0) == 0; }
+
+// Object id behind a name: id123, block_2, slab_40, spike_9, saw_88, plus block/spike/slope.
+inline int idOfName(const std::string& n) {
+    if (n == "block") return 1;
+    if (n == "spike") return 8;
+    if (n == "slope") return 289;
+    size_t u = n.find('_');
+    size_t start = 0;
+    if (n.rfind("id", 0) == 0) start = 2;
+    else if (u != std::string::npos) start = u + 1;
+    else return -1;
+    if (start >= n.size()) return -1;
+    int id = 0;
+    for (size_t i = start; i < n.size(); ++i) {
+        if (n[i] < '0' || n[i] > '9' || i - start > 5) return -1;
+        id = id * 10 + (n[i] - '0');
+    }
+    return id;
+}
+
+// Rectangle in cell units (cell gx,gy covers [gx,gx+1] x [gy,gy+1]).
+struct Rect {
+    float x0, y0, x1, y1;
+};
+
+// Solid object: its measured size, bottom-aligned in its cell (rotated with the object).
+// known = false when the id has no measured size (then it is a full 1x1 block).
+inline Rect solidRect(int id, int rot, int gx, int gy, bool* known) {
+    float w = 30.f, h = 30.f;
+    bool k = id > 0 && boxes::dims(id, &w, &h);
+    if (known) *known = k;
+    float dx = 0.f, dy = 0.f;
+    boxes::alignShift(w, h, rot, &dx, &dy);
+    float ww = (rot == 90 || rot == 270) ? h : w;
+    float hh = (rot == 90 || rot == 270) ? w : h;
+    float cx = gx + 0.5f + dx, cy = gy + 0.5f + dy;
+    return {cx - ww / 60.f, cy - hh / 60.f, cx + ww / 60.f, cy + hh / 60.f};
+}
+
+// Hazard: the deadly part is smaller than the picture. Spikes: 20% x 40% of their size
+// (matches the old model for the normal spike); big round saws: 75%.
+inline Rect hazardRect(int id, int rot, int gx, int gy, bool* known) {
+    float w = 30.f, h = 30.f;
+    bool k = id > 0 && boxes::dims(id, &w, &h);
+    if (known) *known = k;
+    float dx = 0.f, dy = 0.f;
+    boxes::alignShift(w, h, rot, &dx, &dy);
+    bool saw = w >= 38.f && std::fabs(w - h) <= 4.f;
+    float fw = saw ? 0.75f : 0.2f, fh = saw ? 0.75f : 0.4f;
+    float lw = w * fw, lh = h * fh;
+    float ww = (rot == 90 || rot == 270) ? lh : lw;
+    float hh = (rot == 90 || rot == 270) ? lw : lh;
+    float cx = gx + 0.5f + dx, cy = gy + 0.5f + dy;
+    return {cx - ww / 60.f, cy - hh / 60.f, cx + ww / 60.f, cy + hh / 60.f};
+}
 
 // GD object type of a raw "idNNN" name from the scanned catalog (-1 = not a raw id / unknown).
 inline int rawIdType(const std::string& n) {
@@ -153,8 +213,19 @@ inline Result check(const std::vector<Obj>& objs, float margin) {
     using namespace detail;
     Result res;
 
-    std::unordered_set<long long> solids;
-    std::unordered_map<int, std::vector<int>> spikes;   // column -> list of y
+    std::vector<Rect> solidRects, spikeRects;
+    std::unordered_map<int, std::vector<int>> solidCol, spikeCol;   // cell column -> indices
+    auto addRect = [](std::vector<Rect>& v, std::unordered_map<int, std::vector<int>>& col, const Rect& r) {
+        int idx = static_cast<int>(v.size());
+        v.push_back(r);
+        for (int c = static_cast<int>(std::floor(r.x0)); c <= static_cast<int>(std::floor(r.x1)); ++c) col[c].push_back(idx);
+    };
+    // rotation of an object for the hitbox: only multiples of 90 are known
+    auto rotFor = [&](const Obj& o) -> int {
+        if (o.rot == 0 || o.rot == 90 || o.rot == 180 || o.rot == 270) return o.rot;
+        if (o.rot != -2) ++res.approx;   // free rotation: hitbox taken as unrotated
+        return 0;
+    };
     std::vector<Thing> orbs, pads;
     std::unordered_map<int, std::vector<int>> orbCol, padCol;
     std::vector<Slope> slopes;
@@ -166,8 +237,10 @@ inline Result check(const std::vector<Obj>& objs, float margin) {
     for (auto const& o : objs) {
         maxX = std::max(maxX, o.x);
         int rt = rawIdType(o.name);
-        if (isSolid(o.name)) {
-            solids.insert(key(o.x, o.y));
+        if (isSolid(o.name) || isSlab(o.name)) {
+            bool kn = true;
+            addRect(solidRects, solidCol, solidRect(idOfName(o.name), rotFor(o), o.x, o.y, &kn));
+            if (!kn) ++res.approx;
         } else if (isSlope(o.name)) {
             if (o.rot != 0 && o.rot != 90 && o.rot != 180 && o.rot != 270) {
                 skipped.insert(o.name + "(rotation?)");
@@ -175,8 +248,9 @@ inline Result check(const std::vector<Obj>& objs, float margin) {
                 slopeCol[o.x].push_back(static_cast<int>(slopes.size()));
                 slopes.push_back({o.x, o.y, o.rot});
             }
-        } else if (isSpike(o.name)) {
-            spikes[o.x].push_back(o.y);
+        } else if (isSpike(o.name) || isSaw(o.name)) {
+            bool kn = true;
+            addRect(spikeRects, spikeCol, hazardRect(idOfName(o.name), rotFor(o), o.x, o.y, &kn));
         } else if (orbPower(o.name) > 0.f) {
             orbCol[o.x].push_back(static_cast<int>(orbs.size()));
             orbs.push_back({o.x, o.y, orbPower(o.name)});
@@ -188,10 +262,12 @@ inline Result check(const std::vector<Obj>& objs, float margin) {
         } else if (isColorTrigger(o.name) || isDecor(o.name) || rt == 7) {
             // no effect on the cube
         } else if (rt == 0) {
-            solids.insert(key(o.x, o.y));   // other solid block: assumed to be a full 1x1 block
-            ++res.approx;
+            bool kn = true;   // other solid block: measured size (full block if unknown)
+            addRect(solidRects, solidCol, solidRect(idOfName(o.name), rotFor(o), o.x, o.y, &kn));
+            if (!kn) ++res.approx;
         } else if (rt == 2) {
-            spikes[o.x].push_back(o.y);     // other hazard: assumed to be a spike
+            bool kn = true;   // other hazard: spike-like or saw-like hitbox from its size
+            addRect(spikeRects, spikeCol, hazardRect(idOfName(o.name), rotFor(o), o.x, o.y, &kn));
             ++res.approx;
         } else {
             skipped.insert(o.name);
@@ -218,30 +294,39 @@ inline Result check(const std::vector<Obj>& objs, float margin) {
     }
     int frames = static_cast<int>(xs.size()) - 1;
 
-    auto hitSolid = [&](float px, float py, int* outY) -> bool {
+    // Does the cube (left-bottom corner px,py, size 1) overlap a solid? outTop/outBottom = the highest
+    // top / lowest bottom among the solids it overlaps.
+    auto hitSolid = [&](float px, float py, float* outTop, float* outBottom) -> bool {
         const float e = 1e-6f;
-        int bx = static_cast<int>(std::floor(px));
-        int by = static_cast<int>(std::floor(py));
-        for (int cx = bx - 1; cx <= bx + 2; ++cx) {
-            for (int cy = by - 1; cy <= by + 2; ++cy) {
-                if (solids.count(key(cx, cy)) == 0) continue;
-                if (px < cx + 1 - e && px + 1 > cx + e && py < cy + 1 - e && py + 1 > cy + e) {
-                    if (outY) *outY = cy;
-                    return true;
+        bool hit = false;
+        float top = -1e9f, bot = 1e9f;
+        for (int cx = static_cast<int>(std::floor(px)); cx <= static_cast<int>(std::floor(px + 1.f)); ++cx) {
+            auto it = solidCol.find(cx);
+            if (it == solidCol.end()) continue;
+            for (int i : it->second) {
+                auto const& r = solidRects[i];
+                if (px < r.x1 - e && px + 1 > r.x0 + e && py < r.y1 - e && py + 1 > r.y0 + e) {
+                    hit = true;
+                    top = std::max(top, r.y1);
+                    bot = std::min(bot, r.y0);
                 }
             }
         }
-        return false;
+        if (hit) {
+            if (outTop) *outTop = top;
+            if (outBottom) *outBottom = bot;
+        }
+        return hit;
     };
 
     auto hitSpike = [&](float px, float py) -> bool {
-        int bx = static_cast<int>(std::floor(px));
-        for (int cx = bx - 2; cx <= bx + 3; ++cx) {
-            auto it = spikes.find(cx);
-            if (it == spikes.end()) continue;
-            for (int sy : it->second) {
-                if (px + 0.25f < cx + 0.6f + margin && px + 0.75f > cx + 0.4f - margin &&
-                    py + 0.25f < sy + 0.7f + margin && py + 0.75f > sy + 0.3f - margin) {
+        for (int cx = static_cast<int>(std::floor(px)) - 1; cx <= static_cast<int>(std::floor(px + 1.f)) + 1; ++cx) {
+            auto it = spikeCol.find(cx);
+            if (it == spikeCol.end()) continue;
+            for (int i : it->second) {
+                auto const& r = spikeRects[i];
+                if (px + 0.25f < r.x1 + margin && px + 0.75f > r.x0 - margin &&
+                    py + 0.25f < r.y1 + margin && py + 0.75f > r.y0 - margin) {
                     return true;
                 }
             }
@@ -289,11 +374,14 @@ inline Result check(const std::vector<Obj>& objs, float margin) {
         *rate = 0.f;
         int bx = static_cast<int>(std::floor(px));
         for (int cx = bx - 1; cx <= bx + 2; ++cx) {
-            for (int cy = -1; cy <= static_cast<int>(std::floor(py)) + 1; ++cy) {
-                if (solids.count(key(cx, cy)) == 0) continue;
-                if (px < cx + 1 - kE && px + 1 > cx + kE && cy + 1 <= py + 1e-4f && cy + 1 > best) {
-                    best = static_cast<float>(cy + 1);
-                    *rate = 0.f;
+            auto sit = solidCol.find(cx);
+            if (sit != solidCol.end()) {
+                for (int i : sit->second) {
+                    auto const& r = solidRects[i];
+                    if (px < r.x1 - kE && px + 1 > r.x0 + kE && r.y1 <= py + 1e-4f && r.y1 > best) {
+                        best = r.y1;
+                        *rate = 0.f;
+                    }
                 }
             }
             auto it = slopeCol.find(cx);
@@ -435,7 +523,7 @@ inline Result check(const std::vector<Obj>& objs, float margin) {
                 }
             }
             // 2) sideways move into a block is a wall
-            if (hitSolid(x, y, nullptr)) {
+            if (hitSolid(x, y, nullptr, nullptr)) {
                 *why = "wall";
                 return false;
             }
@@ -443,7 +531,13 @@ inline Result check(const std::vector<Obj>& objs, float margin) {
             if (wasGr && vy <= 0) {
                 float r = 0.f;
                 float top = supportTop(x, y, frameSpeed, &r);
-                if (y - top <= climbEps && y >= top - 1e-4f && (top > 0.f || y <= climbEps || r != 0.f || y - top < 1e-4f)) {
+                if (rate > 0.f && r <= 0.f) {
+                    // top end of an up-slope: the cube is thrown off even if a block continues at
+                    // the same height (calibrated on the in-game path preview: about 1 cell high hop)
+                    gr = false;
+                    vy = rate * kSlopeLaunch;
+                    rate = 0.f;
+                } else if (y - top <= climbEps && y >= top - 1e-4f && (top > 0.f || y <= climbEps || r != 0.f || y - top < 1e-4f)) {
                     y = top;
                     vy = 0;
                     gr = true;
@@ -460,15 +554,14 @@ inline Result check(const std::vector<Obj>& objs, float margin) {
             vy -= kG / kSub;
             y += vy / kSub;
             gr = false;
-            int cy = 0;
-            if (hitSolid(x, y, &cy)) {
+            float blkTop = 0.f, blkBot = 0.f;
+            if (hitSolid(x, y, &blkTop, &blkBot)) {
                 if (vy <= 0) {
-                    y = static_cast<float>(cy + 1);
+                    y = blkTop;
                     vy = 0;
-                    gr = true;
-                    rate = 0.f;
+                    gr = true;      // (rate is kept: riding a slope into a block of the same height)
                 } else {
-                    y = static_cast<float>(cy - 1);
+                    y = blkBot - 1.f;
                     vy = 0;
                 }
             }
@@ -607,7 +700,7 @@ inline std::string shortSummary(const V& objects) {
             n.rfind("mirror_", 0) == 0) ++portals;
         else if (n.find("orb") != std::string::npos) ++orbs;
         else if (n.find("pad") != std::string::npos) ++pads;
-        else if (n.find("spike") != std::string::npos) ++spikes;
+        else if (n.find("spike") != std::string::npos || n.rfind("saw", 0) == 0) ++spikes;
         else if (n.rfind("block", 0) == 0 || n.rfind("slab", 0) == 0 || n == "slope") ++blocks;
         else ++other;
     }
