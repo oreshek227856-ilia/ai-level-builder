@@ -49,6 +49,8 @@ constexpr float kStartX = -4.f;
 // A hazard kills when it is closer than this (in cells) to the cube's side, measured on the in-game path
 // preview: the cube died with its centre 0.68 cells before a small spike. Set 0.0 for the full cube width.
 constexpr float kHazardSide = 0.f;
+// A block lower than this (cells) is stepped onto instead of killing: (30 - 9) / 2 units.
+constexpr float kInnerStep = 10.5f / 30.f;
 constexpr float kSlopeLaunch = 1.5f;              // vertical speed leaving an up-slope = 1.5 x its climb rate
 
 namespace detail {
@@ -526,9 +528,22 @@ inline Result check(const std::vector<Obj>& objs, float margin) {
                 }
             }
             // 2) sideways move into a block is a wall
-            if (hitSolid(x, y, nullptr, nullptr)) {
-                *why = "wall";
-                return false;
+            {
+                float sTop = 0.f;
+                if (hitSolid(x, y, &sTop, nullptr)) {
+                    // The wall kills only if the small inner box (9 units, centred) touches the block:
+                    // a block lower than kInnerStep is just stepped onto (seen on the hitbox view).
+                    if (sTop - y <= kInnerStep && sTop > y && vy <= 0) {
+                        y = sTop;
+                        vy = 0;
+                        gr = true;
+                        wasGr = true;
+                        rate = 0.f;
+                    } else {
+                        *why = "wall";
+                        return false;
+                    }
+                }
             }
             // 3) grounded: follow the ground down (down-slopes) or leave it (ledge / slope end)
             if (wasGr && vy <= 0) {
