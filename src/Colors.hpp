@@ -20,6 +20,9 @@
 #include <utility>
 #include <vector>
 
+#include "Boxes.hpp"
+#include "Catalog.hpp"
+
 #ifndef LB_NO_GEODE
 #include <Geode/Geode.hpp>
 #include <Geode/modify/LevelEditorLayer.hpp>
@@ -68,6 +71,12 @@ struct Params {
 // trigger cell (gx, gy) -> color settings, filled by rewrite(), used by the hook below
 inline std::map<std::pair<int, int>, Params>& pending() {
     static std::map<std::pair<int, int>, Params> m;
+    return m;
+}
+
+// cell (gx, gy) -> rotation written in the text ("name x y 90"), used to place small objects flush
+inline std::map<std::pair<int, int>, int>& rotations() {
+    static std::map<std::pair<int, int>, int> m;
     return m;
 }
 
@@ -205,6 +214,7 @@ inline bool isCommand(const std::string& n, int* chan) {
 // so the line count (and line numbers in error messages) never change.
 inline std::string rewrite(const std::string& text) {
     pending().clear();
+    rotations().clear();
 #ifndef LB_NO_GEODE
     {   // measuring command: a text that is just "scan_boxes" measures all blocks/spikes
         std::string t = text;
@@ -295,6 +305,19 @@ inline std::string rewrite(const std::string& text) {
             }
         } else {
             out += line;
+            // remember the rotation of ordinary object lines: "name x y rot" (x and y may be A..B)
+            if (toks.size() >= 4) {
+                int rot = 0;
+                auto range = [](const std::string& t, int& a, int& b) {
+                    size_t d = t.find("..");
+                    if (d == std::string::npos) return detail::toInt(t, a) && (b = a, true);
+                    return detail::toInt(t.substr(0, d), a) && detail::toInt(t.substr(d + 2), b);
+                };
+                int x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+                if (detail::toInt(toks[3], rot) && range(toks[1], x1, x2) && range(toks[2], y1, y2) && x2 - x1 < 500 && y2 - y1 < 500)
+                    for (int xx = x1; xx <= x2; ++xx)
+                        for (int yy = y1; yy <= y2; ++yy) rotations()[{xx, yy}] = rot;
+            }
         }
         if (nl == std::string::npos) break;
         out += '\n';
@@ -315,6 +338,22 @@ class $modify(LBColorsEditorLayer, LevelEditorLayer) {
         constexpr float kPadDrop = 12.f;   // game units; 30 units = 1 cell
         cocos2d::CCPoint placeAt = pos;
         if (id == 35 || id == 67 || id == 140 || id == 1332) placeAt.y -= kPadDrop;
+        {   // small solids and hazards (slabs, small spikes...) sit flush with the bottom of their cell
+            float bw = 30.f, bh = 30.f;
+            const char* kind = lb::kindOfId(id);
+            if (kind && (std::string(kind) == "solid" || std::string(kind) == "hazard") && lb::boxes::dims(id, &bw, &bh) && bh < 29.9f) {
+                int gx = static_cast<int>(std::lround((pos.x - 15.f) / 30.f));
+                int gy = static_cast<int>(std::lround((pos.y - 105.f) / 30.f));
+                int rot = 0;
+                auto rit = lb::colors::rotations().find({gx, gy});
+                if (rit != lb::colors::rotations().end()) rot = ((rit->second % 360) + 360) % 360;
+                if (rot % 90 != 0) rot = 0;
+                float sx = 0.f, sy = 0.f;
+                lb::boxes::alignShift(bw, bh, rot, &sx, &sy);
+                placeAt.x += sx * 30.f;
+                placeAt.y += sy * 30.f;
+            }
+        }
         GameObject* obj = LevelEditorLayer::createObject(id, placeAt, undo);
         auto& pend = lb::colors::pending();
         if (!obj || pend.empty()) return obj;
