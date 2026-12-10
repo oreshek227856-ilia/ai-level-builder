@@ -234,11 +234,12 @@ inline std::string rewrite(const std::string& text) {
     pending().clear();
     rotations().clear();
 #ifndef LB_NO_GEODE
-    {   // measuring command: a text that is just "scan_boxes" measures all blocks/spikes
+    {   // measuring commands ("scan_boxes", "scan_names"): the result goes to the clipboard. A harmless one-block
+        // text is returned instead, so the normal window opens (press Cancel) and does not overwrite the clipboard with an error
         std::string t = text;
         t.erase(std::remove_if(t.begin(), t.end(), [](unsigned char c) { return std::isspace(c) != 0; }), t.end());
-        if (t == "scan_boxes") { lb::scanBoxes(); return "# scan_boxes done, result is in the clipboard\n"; }
-        if (t == "scan_names") { lb::scanNames(); return "# scan_names done, result is in the clipboard\n"; }
+        if (t == "scan_boxes") { lb::scanBoxes(); return "block 0 0\n"; }
+        if (t == "scan_names") { lb::scanNames(); return "block 0 0\n"; }
     }
 #endif
     std::map<int, int> perX;   // how many triggers are already at this x (they get different y)
