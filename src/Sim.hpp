@@ -46,6 +46,9 @@ constexpr float kV0 = 11.180032f / 30.f;          // jump speed, cells per frame
 constexpr float kG = 0.958199f / 30.f;            // gravity, cells per frame^2
 constexpr int kSub = 4;                           // substeps per frame
 constexpr float kStartX = -4.f;
+// A hazard kills when it is closer than this (in cells) to the cube's side, measured on the in-game path
+// preview: the cube died with its centre 0.68 cells before a small spike. Set 0.0 for the full cube width.
+constexpr float kHazardSide = 0.f;
 constexpr float kSlopeLaunch = 1.5f;              // vertical speed leaving an up-slope = 1.5 x its climb rate
 
 namespace detail {
@@ -325,7 +328,7 @@ inline Result check(const std::vector<Obj>& objs, float margin) {
             if (it == spikeCol.end()) continue;
             for (int i : it->second) {
                 auto const& r = spikeRects[i];
-                if (px + 0.25f < r.x1 + margin && px + 0.75f > r.x0 - margin &&
+                if (px < r.x1 + margin + kHazardSide && px + 1.0f > r.x0 - margin - kHazardSide &&
                     py + 0.25f < r.y1 + margin && py + 0.75f > r.y0 - margin) {
                     return true;
                 }
