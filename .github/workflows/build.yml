@@ -21,7 +21,7 @@ jobs:
         uses: geode-sdk/build-geode-mod@main
         id: build
         with:
-          sdk: give
+          sdk: given
           target: ${{ matrix.target }}
 
       - uses: actions/upload-artifact@v4
