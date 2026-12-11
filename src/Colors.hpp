@@ -98,6 +98,11 @@ inline std::map<std::pair<int, int>, int>& rotations() {
     return m;
 }
 
+inline void clearTransient() {
+    pending().clear();
+    rotations().clear();
+}
+
 namespace detail {
 
 inline std::string norm(std::string s) {
