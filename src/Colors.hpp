@@ -236,8 +236,7 @@ inline bool isCommand(const std::string& n, int* chan) {
 // Turns every color command line into "idNNN x y". Other lines are kept as they are,
 // so the line count (and line numbers in error messages) never change.
 inline std::string rewrite(const std::string& text) {
-    pending().clear();
-    rotations().clear();
+        clearTransient();
 #ifndef LB_NO_GEODE
     {   // measuring commands ("scan_boxes", "scan_names"): the result goes to the clipboard. A harmless one-block
         // text is returned instead, so the normal window opens (press Cancel) and does not overwrite the clipboard with an error
