@@ -409,6 +409,9 @@ class $modify(LBEditorUI, EditorUI) {
         auto result = lb::parse(lb::colors::rewrite(text));
 
                if (!result.ok()) {
+
+lb::colors::clearTransient();
+
             // Keep the user's original clipboard text unchanged.
             std::string shown;
             int n = 0;
