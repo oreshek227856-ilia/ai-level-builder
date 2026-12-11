@@ -434,8 +434,11 @@ lb::colors::clearTransient();
             "AI Level Builder",
             lb::sim::playText(result.objects) + lb::sim::shortSummary(result.objects) + "\nPlace these objects in the editor?",
             "Cancel", "Place",
-            [objects, layer](FLAlertLayer*, bool place) {
-                if (!place) return;
+                       [objects, layer](FLAlertLayer*, bool place) {
+                if (!place) {
+                    lb::colors::clearTransient();
+                    return;
+                }
 
                 int placed = 0;
                 for (auto const& o : objects) {
@@ -445,6 +448,9 @@ lb::colors::clearTransient();
                     if (o.rot != 0) obj->setRotation(static_cast<float>(o.rot));
                     ++placed;
                 }
+
+
+lb::colors::clearTransient()
 
                 FLAlertLayer::create(
                     "AI Level Builder",
