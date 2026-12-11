@@ -301,7 +301,7 @@ if (it != byName.end()) {
 
                 bool dup = false, clash = false;
                 for (auto const* o : here) {
-                    if (o == def) dup = true;
+                                       if (o->id == def->id) dup = true;
                     std::string k1 = o->kind, k2 = def->kind;
                     if ((k1 == "solid" && k2 == "hazard") || (k1 == "hazard" && k2 == "solid")) clash = true;
                 }
