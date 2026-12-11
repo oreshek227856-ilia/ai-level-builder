@@ -408,18 +408,18 @@ class $modify(LBEditorUI, EditorUI) {
 
         auto result = lb::parse(lb::colors::rewrite(text));
 
-        if (!result.ok()) {
-            auto full = lb::errorText(result);
-            utils::clipboard::write(full);
-
-            // Show only the first few errors on screen, the full list is in the clipboard.
+               if (!result.ok()) {
+            // Keep the user's original clipboard text unchanged.
             std::string shown;
             int n = 0;
             for (auto const& e : result.errors) {
-                if (n++ >= 6) { shown += "...\n"; break; }
+                if (n++ >= 6) {
+                    shown += "...\n";
+                    break;
+                }
                 shown += (e.line > 0 ? "line " + std::to_string(e.line) + ": " : std::string()) + e.msg + "\n";
             }
-            shown += "\nNothing was placed. The full error list was copied to the clipboard.";
+            shown += "\nNothing was placed. Your clipboard was not changed.";
             FLAlertLayer::create("AI Level Builder: errors", shown, "OK")->show();
             return;
         }
