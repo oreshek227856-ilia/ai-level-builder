@@ -450,7 +450,7 @@ lb::colors::clearTransient();
                 }
 
 
-lb::colors::clearTransient()
+lb::colors::clearTransient();
 
                 FLAlertLayer::create(
                     "AI Level Builder",
