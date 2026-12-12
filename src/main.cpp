@@ -26,9 +26,6 @@
 
 namespace lb {
 
-constexpr int kMaxX = 3000;        // max cell on X (level length)
-constexpr int kMaxY = 45;          // max cell on Y
-constexpr size_t kMaxObjects = 1500;
 constexpr float kCell = 30.f;      // units per grid cell
 constexpr float kHalf = 15.f;      // cell center offset
 
@@ -117,7 +114,7 @@ struct ParseResult {
     bool ok() const { return errors.empty() && !objects.empty(); }
 };
 
-// Debug helper: "scan_ids [from] [to]" returns a compact list of which IDs exist and their object types.
+ returns a compact list of which IDs exist and their object types.
 inline std::string scanIds(int lo, int hi) {    auto* layer = LevelEditorLayer::get();
     if (!layer) return "open the level editor first\n";
     std::map<int, std::vector<int>> byType;
@@ -198,6 +195,31 @@ inline std::vector<std::string> tokenize(const std::string& line) {
 
 inline ParseResult parse(const std::string& text) {
     ParseResult r;
+    if (text.size() > kMaxInputBytes) {
+        r.errors.push_back({0, "input too large (maximum 64 KiB)"});
+        return r;
+    }
+
+    std::size_t lineCount = 0;
+    std::size_t lineStart = 0;
+
+    for (std::size_t i = 0; i <= text.size(); ++i) {
+        if (i == text.size() || text[i] == '\n') {
+            ++lineCount;
+
+            if (lineCount > kMaxLines) {
+                r.errors.push_back({0, "too many lines (maximum 1024)"});
+                return r;
+            }
+
+            if (i - lineStart > kMaxLineBytes) {
+                r.errors.push_back({0, "line too long (maximum 1024 bytes)"});
+                return r;
+            }
+
+            lineStart = i + 1;
+        }
+    }
     {
         std::string tx = text;
         for (auto& c : tx) if (c == '\n') c = ' ';
