@@ -114,8 +114,6 @@ struct ParseResult {
     bool ok() const { return errors.empty() && !objects.empty(); }
 };
 
- returns a compact list of which IDs exist and their object types.
-
 namespace detail {
 
 inline bool parseInt(const std::string& s, int& out) {
