@@ -212,6 +212,11 @@ inline ParseResult parse(const std::string& text) {
         if (toks.empty()) continue;
         if (toks[0].rfind("```", 0) == 0) continue;
 
+        if (detail::normalizeName(toks[0]) == "scan_ids") {
+            r.errors.push_back({ln, "scan_ids is disabled in normal level input"});
+            continue;
+        }
+
         if (toks.size() < 3 || toks.size() > 4) {
             r.errors.push_back({ln, "expected: name x y [rotation]"});
             continue;
