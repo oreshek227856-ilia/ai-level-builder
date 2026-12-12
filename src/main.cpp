@@ -201,6 +201,7 @@ inline ParseResult parse(const std::string& text) {
     std::string line;
     int ln = 0;
     bool tooMany = false;
+    std::size_t expandedCells = 0;
 
     while (std::getline(in, line)) {
         ++ln;
@@ -275,11 +276,19 @@ if (it != byName.end()) {
             }
         }
 
-        long long area = static_cast<long long>(x2 - x1 + 1) * (y2 - y1 + 1);
+               long long area = static_cast<long long>(x2 - x1 + 1) * (y2 - y1 + 1);
         if (area > static_cast<long long>(kMaxObjects)) {
             r.errors.push_back({ln, "area too big (" + std::to_string(area) + " objects)"});
             continue;
         }
+
+        if (area > static_cast<long long>(kMaxExpandedCells - expandedCells)) {
+            r.errors.push_back({ln, "too many expanded cells (limit " +
+                std::to_string(kMaxExpandedCells) + ")"});
+            return r;
+        }
+
+        expandedCells += static_cast<std::size_t>(area);
 
         for (int gx = x1; gx <= x2; ++gx) {
             for (int gy = y1; gy <= y2; ++gy) {
