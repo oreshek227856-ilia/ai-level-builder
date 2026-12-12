@@ -115,34 +115,7 @@ struct ParseResult {
 };
 
  returns a compact list of which IDs exist and their object types.
-inline std::string scanIds(int lo, int hi) {    auto* layer = LevelEditorLayer::get();
-    if (!layer) return "open the level editor first\n";
-    std::map<int, std::vector<int>> byType;
-    for (int id = lo; id <= hi; ++id) {
-        const char* frame = ObjectToolbox::sharedState()->intKeyToFrame(id);
-        if (!frame || !*frame || std::string(frame).find("emptyFrame") != std::string::npos) continue;
-               GameObject* o = layer->createObject(id, ccp(15.f, 105.f), false);
-        if (!o) continue;
-        byType[static_cast<int>(o->m_objectType)].push_back(id);
-        layer->removeObject(o, true);
-    }
-    std::string s = "scan " + std::to_string(lo) + ".." + std::to_string(hi) + "\n";
-    for (auto const& kv : byType) {
-        s += "type " + std::to_string(kv.first) + ": ";
-        auto const& ids = kv.second;
-        size_t i = 0;
-        while (i < ids.size()) {
-            size_t j = i;
-            while (j + 1 < ids.size() && ids[j + 1] == ids[j] + 1) ++j;
-            s += std::to_string(ids[i]);
-            if (j > i) s += "-" + std::to_string(ids[j]);
-            s += ",";
-            i = j + 1;
-        }
-        s += "\n";
-    }
-    return s;
-}
+
 namespace detail {
 
 inline bool parseInt(const std::string& s, int& out) {
