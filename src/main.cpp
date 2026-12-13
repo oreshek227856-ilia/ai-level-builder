@@ -290,36 +290,48 @@ if (it != byName.end()) {
 
         expandedCells += static_cast<std::size_t>(area);
 
-        for (int gx = x1; gx <= x2; ++gx) {
+       
+        for (int gx = x1; gx <= x2 && !tooMany; ++gx) {
             for (int gy = y1; gy <= y2; ++gy) {
                 auto& here = cells[{gx, gy}];
 
                 bool dup = false, clash = false;
                 for (auto const* o : here) {
-                                       if (o->id == def->id) dup = true;
+                    if (o->id == def->id) dup = true;
                     std::string k1 = o->kind, k2 = def->kind;
-                    if ((k1 == "solid" && k2 == "hazard") || (k1 == "hazard" && k2 == "solid")) clash = true;
+                    if ((k1 == "solid" && k2 == "hazard") ||
+                        (k1 == "hazard" && k2 == "solid")) {
+                        clash = true;
+                    }
                 }
+
                 if (dup) {
-                    r.warnings.push_back("line " + std::to_string(ln) + ": duplicate " + def->name + " at " +
-                                         std::to_string(gx) + "," + std::to_string(gy) + " skipped");
+                    r.warnings.push_back(
+                        "line " + std::to_string(ln) + ": duplicate " +
+                        def->name + " at " + std::to_string(gx) + "," +
+                        std::to_string(gy) + " skipped"
+                    );
                     continue;
                 }
+
                 if (clash) {
-                    r.errors.push_back({ln, std::string(def->name) + " overlaps a solid/spike at " +
-                                                std::to_string(gx) + "," + std::to_string(gy)});
+                    r.errors.push_back({
+                        ln,
+                        std::string(def->name) + " overlaps a solid/spike at " +
+                        std::to_string(gx) + "," + std::to_string(gy)
+                    });
                     continue;
                 }
-                here.push_back(def);
 
                 if (r.objects.size() >= kMaxObjects) {
                     tooMany = true;
-                    continue;
+                    break;
                 }
+
+                here.push_back(def);
                 r.objects.push_back({def->name, def->id, gx, gy, rot});
             }
         }
-    }
 
     if (tooMany) {
         r.errors.push_back({0, "too many objects (limit " + std::to_string(kMaxObjects) + " per paste)"});
