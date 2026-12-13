@@ -1,3 +1,4 @@
+
 #include <Geode/Geode.hpp>
 #include <Geode/modify/EditorUI.hpp>
 #include "Sim.hpp"
@@ -5,14 +6,6 @@
 #include "Catalog.hpp"
 #include "Limits.hpp"
 #include "Colors.hpp"
-// Parser + validator for the text level format. No Geode dependency, so it can be unit-tested anywhere.
-//
-// Format, one object per line:
-//     name x y [rotation]
-//   name      - object name from the table below (case-insensitive, '-' == '_')
-//   x, y      - grid cells (1 cell = 30 units), 0-based. Either a number or a range A..B (fills the area)
-//   rotation  - optional: 0, 90, 180 or 270
-// '#' starts a comment. Lines starting with ``` are ignored (so a copied code block works).
 
 #include <algorithm>
 #include <cctype>
@@ -26,17 +19,15 @@
 
 namespace lb {
 
-constexpr float kCell = 30.f;      // units per grid cell
-constexpr float kHalf = 15.f;      // cell center offset
+constexpr float kCell = 30.f;
+constexpr float kHalf = 15.f;
 
 struct ObjectDef {
     const char* name;
     int id;
-    const char* kind; // solid | hazard | orb | pad | portal
+    const char* kind;
 };
 
-// Only IDs that were cross-checked in public sources (dashtools OBJECT_IDS, GD level generator tables).
-// Anything not in this table is rejected, so a made-up ID can never reach the editor.
 inline const std::vector<ObjectDef>& objectTable() {
     static const std::vector<ObjectDef> t = {
         {"block", 1, "solid"},
@@ -111,53 +102,69 @@ struct ParseResult {
     std::vector<Issue> errors;
     std::vector<std::string> warnings;
 
-    bool ok() const { return errors.empty() && !objects.empty(); }
+    bool ok() const {
+        return errors.empty() && !objects.empty();
+    }
 };
 
 namespace detail {
 
 inline bool parseInt(const std::string& s, int& out) {
     if (s.empty()) return false;
+
     char* end = nullptr;
     long v = std::strtol(s.c_str(), &end, 10);
+
     if (end == s.c_str() || *end != '\0') return false;
     if (v < -1000000 || v > 1000000) return false;
+
     out = static_cast<int>(v);
     return true;
 }
 
-// "5" -> 5..5, "3..9" -> 3..9
 inline bool parseRange(const std::string& s, int& a, int& b) {
     auto pos = s.find("..");
+
     if (pos == std::string::npos) {
         if (!parseInt(s, a)) return false;
         b = a;
         return true;
     }
+
     if (!parseInt(s.substr(0, pos), a)) return false;
     if (!parseInt(s.substr(pos + 2), b)) return false;
+
     if (a > b) std::swap(a, b);
     return true;
 }
 
 inline std::string normalizeName(std::string s) {
     for (auto& c : s) {
-        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        c = static_cast<char>(
+            std::tolower(static_cast<unsigned char>(c))
+        );
+
         if (c == '-' || c == ' ') c = '_';
     }
+
     return s;
 }
 
 inline std::vector<std::string> tokenize(const std::string& line) {
     std::vector<std::string> out;
     std::string cur;
+
     for (char c : line) {
         if (c == ' ' || c == '\t' || c == ',' || c == '\r') {
-            if (!cur.empty()) { out.push_back(cur); cur.clear(); }
+            if (!cur.empty()) {
+                out.push_back(cur);
+                cur.clear();
+            }
         } else {
             cur.push_back(c);
         }
     }
+
     if (!cur.empty()) out.push_back(cur);
     return out;
 }
@@ -166,6 +173,7 @@ inline std::vector<std::string> tokenize(const std::string& line) {
 
 inline ParseResult parse(const std::string& text) {
     ParseResult r;
+
     if (text.size() > kMaxInputBytes) {
         r.errors.push_back({0, "input too large (maximum 64 KiB)"});
         return r;
@@ -193,7 +201,10 @@ inline ParseResult parse(const std::string& text) {
     }
 
     std::unordered_map<std::string, const ObjectDef*> byName;
-    for (auto const& d : objectTable()) byName[d.name] = &d;
+
+    for (auto const& d : objectTable()) {
+        byName[d.name] = &d;
+    }
 
     std::map<std::pair<int, int>, std::vector<const ObjectDef*>> cells;
 
@@ -205,100 +216,158 @@ inline ParseResult parse(const std::string& text) {
 
     while (std::getline(in, line)) {
         ++ln;
-        if (auto h = line.find('#'); h != std::string::npos) line.erase(h);
+
+        if (auto h = line.find('#'); h != std::string::npos) {
+            line.erase(h);
+        }
 
         auto toks = detail::tokenize(line);
+
         if (toks.empty()) continue;
         if (toks[0].rfind("```", 0) == 0) continue;
 
         if (detail::normalizeName(toks[0]) == "scan_ids") {
-            r.errors.push_back({ln, "scan_ids is disabled in normal level input"});
+            r.errors.push_back({
+                ln,
+                "scan_ids is disabled in normal level input"
+            });
             continue;
         }
 
         if (toks.size() < 3 || toks.size() > 4) {
-            r.errors.push_back({ln, "expected: name x y [rotation]"});
+            r.errors.push_back({
+                ln,
+                "expected: name x y [rotation]"
+            });
             continue;
         }
 
         auto name = detail::normalizeName(toks[0]);
-const ObjectDef* def = nullptr;
-auto it = byName.find(name);
-if (it != byName.end()) {
-    def = it->second;
-} else {
-    // raw ID: "id123" places any object with that ID (kind comes from the scanned catalog)
-    int rawId = 0;
-    if (name.size() > 2 && name.rfind("id", 0) == 0 && detail::parseInt(name.substr(2), rawId) &&
-        rawId >= 1 && rawId <= 4500) {
-        const char* rk = kindOfId(rawId);
-        if (!rk) {
-            r.errors.push_back({ln, "id " + std::to_string(rawId) + " does not exist"});
-            continue;
-        }
-        static std::map<int, std::pair<std::string, ObjectDef>> rawDefs;
-        auto& slot = rawDefs[rawId];
-        if (slot.first.empty()) {
-            slot.first = "id" + std::to_string(rawId);
-            slot.second = ObjectDef{nullptr, rawId, rk};
-            slot.second.name = slot.first.c_str();
-        }
-        def = &slot.second;
-    } else {
-        r.errors.push_back({ln, "unknown object '" + toks[0] + "'"});
-        continue;
-    }
-}
 
-        int x1, x2, y1, y2;
-        if (!detail::parseRange(toks[1], x1, x2)) {
-            r.errors.push_back({ln, "bad x '" + toks[1] + "'"});
-            continue;
-        }
-        if (!detail::parseRange(toks[2], y1, y2)) {
-            r.errors.push_back({ln, "bad y '" + toks[2] + "'"});
-            continue;
-        }
-        if (x1 < 0 || x2 > kMaxX) {
-            r.errors.push_back({ln, "x out of range 0.." + std::to_string(kMaxX)});
-            continue;
-        }
-        if (y1 < 0 || y2 > kMaxY) {
-            r.errors.push_back({ln, "y out of range 0.." + std::to_string(kMaxY)});
-            continue;
-        }
+        const ObjectDef* def = nullptr;
+        auto it = byName.find(name);
 
-        int rot = 0;
-        if (toks.size() == 4) {
-            if (!detail::parseInt(toks[3], rot) || (rot != 0 && rot != 90 && rot != 180 && rot != 270)) {
-                r.errors.push_back({ln, "rotation must be 0, 90, 180 or 270"});
+        if (it != byName.end()) {
+            def = it->second;
+        } else {
+            int rawId = 0;
+
+            if (name.size() > 2 &&
+                name.rfind("id", 0) == 0 &&
+                detail::parseInt(name.substr(2), rawId) &&
+                rawId >= 1 && rawId <= 4500) {
+
+                const char* rk = kindOfId(rawId);
+
+                if (!rk) {
+                    r.errors.push_back({
+                        ln,
+                        "id " + std::to_string(rawId) + " does not exist"
+                    });
+                    continue;
+                }
+
+                static std::map<int, std::pair<std::string, ObjectDef>> rawDefs;
+                auto& slot = rawDefs[rawId];
+
+                if (slot.first.empty()) {
+                    slot.first = "id" + std::to_string(rawId);
+                    slot.second = ObjectDef{nullptr, rawId, rk};
+                    slot.second.name = slot.first.c_str();
+                }
+
+                def = &slot.second;
+            } else {
+                r.errors.push_back({
+                    ln,
+                    "unknown object '" + toks[0] + "'"
+                });
                 continue;
             }
         }
 
-               long long area = static_cast<long long>(x2 - x1 + 1) * (y2 - y1 + 1);
-        if (area > static_cast<long long>(kMaxObjects)) {
-            r.errors.push_back({ln, "area too big (" + std::to_string(area) + " objects)"});
+        int x1, x2, y1, y2;
+
+        if (!detail::parseRange(toks[1], x1, x2)) {
+            r.errors.push_back({ln, "bad x '" + toks[1] + "'"});
             continue;
         }
 
-        if (area > static_cast<long long>(kMaxExpandedCells - expandedCells)) {
-            r.errors.push_back({ln, "too many expanded cells (limit " +
-                std::to_string(kMaxExpandedCells) + ")"});
+        if (!detail::parseRange(toks[2], y1, y2)) {
+            r.errors.push_back({ln, "bad y '" + toks[2] + "'"});
+            continue;
+        }
+
+        if (x1 < 0 || x2 > kMaxX) {
+            r.errors.push_back({
+                ln,
+                "x out of range 0.." + std::to_string(kMaxX)
+            });
+            continue;
+        }
+
+        if (y1 < 0 || y2 > kMaxY) {
+            r.errors.push_back({
+                ln,
+                "y out of range 0.." + std::to_string(kMaxY)
+            });
+            continue;
+        }
+
+        int rot = 0;
+
+        if (toks.size() == 4) {
+            if (!detail::parseInt(toks[3], rot) ||
+                (rot != 0 && rot != 90 && rot != 180 && rot != 270)) {
+
+                r.errors.push_back({
+                    ln,
+                    "rotation must be 0, 90, 180 or 270"
+                });
+                continue;
+            }
+        }
+
+        long long area =
+            static_cast<long long>(x2 - x1 + 1) *
+            (y2 - y1 + 1);
+
+        if (area > static_cast<long long>(kMaxObjects)) {
+            r.errors.push_back({
+                ln,
+                "area too big (" + std::to_string(area) + " objects)"
+            });
+            continue;
+        }
+
+        if (area >
+            static_cast<long long>(kMaxExpandedCells - expandedCells)) {
+
+            r.errors.push_back({
+                ln,
+                "too many expanded cells (limit " +
+                std::to_string(kMaxExpandedCells) + ")"
+            });
             return r;
         }
 
         expandedCells += static_cast<std::size_t>(area);
 
-       
         for (int gx = x1; gx <= x2 && !tooMany; ++gx) {
             for (int gy = y1; gy <= y2; ++gy) {
                 auto& here = cells[{gx, gy}];
 
-                bool dup = false, clash = false;
+                bool dup = false;
+                bool clash = false;
+
                 for (auto const* o : here) {
-                    if (o->id == def->id) dup = true;
-                    std::string k1 = o->kind, k2 = def->kind;
+                    if (o->id == def->id) {
+                        dup = true;
+                    }
+
+                    std::string k1 = o->kind;
+                    std::string k2 = def->kind;
+
                     if ((k1 == "solid" && k2 == "hazard") ||
                         (k1 == "hazard" && k2 == "solid")) {
                         clash = true;
@@ -307,8 +376,9 @@ if (it != byName.end()) {
 
                 if (dup) {
                     r.warnings.push_back(
-                        "line " + std::to_string(ln) + ": duplicate " +
-                        def->name + " at " + std::to_string(gx) + "," +
+                        "line " + std::to_string(ln) +
+                        ": duplicate " + def->name +
+                        " at " + std::to_string(gx) + "," +
                         std::to_string(gy) + " skipped"
                     );
                     continue;
@@ -317,8 +387,10 @@ if (it != byName.end()) {
                 if (clash) {
                     r.errors.push_back({
                         ln,
-                        std::string(def->name) + " overlaps a solid/spike at " +
-                        std::to_string(gx) + "," + std::to_string(gy)
+                        std::string(def->name) +
+                        " overlaps a solid/spike at " +
+                        std::to_string(gx) + "," +
+                        std::to_string(gy)
                     });
                     continue;
                 }
@@ -329,20 +401,40 @@ if (it != byName.end()) {
                 }
 
                 here.push_back(def);
-                r.objects.push_back({def->name, def->id, gx, gy, rot});
+
+                r.objects.push_back({
+                    def->name,
+                    def->id,
+                    gx,
+                    gy,
+                    rot
+                });
             }
         }
+    } // Важно: закрывает while (std::getline(...))
 
     if (tooMany) {
-        r.errors.push_back({0, "too many objects (limit " + std::to_string(kMaxObjects) + " per paste)"});
+        r.errors.push_back({
+            0,
+            "too many objects (limit " +
+            std::to_string(kMaxObjects) +
+            " per paste)"
+        });
     }
+
     if (r.objects.empty() && r.errors.empty()) {
         r.errors.push_back({0, "no objects found"});
     }
 
-    std::stable_sort(r.objects.begin(), r.objects.end(), [](Placed const& a, Placed const& b) {
-        return a.gx != b.gx ? a.gx < b.gx : a.gy < b.gy;
-    });
+    std::stable_sort(
+        r.objects.begin(),
+        r.objects.end(),
+        [](Placed const& a, Placed const& b) {
+            return a.gx != b.gx
+                ? a.gx < b.gx
+                : a.gy < b.gy;
+        }
+    );
 
     return r;
 }
@@ -350,87 +442,127 @@ if (it != byName.end()) {
 inline std::string summarize(ParseResult const& r) {
     std::map<std::string, int> counts;
     int maxX = 0;
+
     for (auto const& o : r.objects) {
         counts[o.name]++;
         maxX = std::max(maxX, o.gx);
     }
-    std::string s = std::to_string(r.objects.size()) + " objects, length " + std::to_string(maxX + 1) + " cells\n";
-    for (auto const& [n, c] : counts) s += n + ": " + std::to_string(c) + "\n";
-    if (!r.warnings.empty()) s += std::to_string(r.warnings.size()) + " warning(s)\n";
+
+    std::string s =
+        std::to_string(r.objects.size()) +
+        " objects, length " +
+        std::to_string(maxX + 1) +
+        " cells\n";
+
+    for (auto const& [n, c] : counts) {
+        s += n + ": " + std::to_string(c) + "\n";
+    }
+
+    if (!r.warnings.empty()) {
+        s += std::to_string(r.warnings.size()) + " warning(s)\n";
+    }
+
     return s;
 }
 
 inline std::string errorText(ParseResult const& r) {
     std::string s;
+
     for (auto const& e : r.errors) {
-        s += (e.line > 0 ? "line " + std::to_string(e.line) + ": " : std::string()) + e.msg + "\n";
+        s += (e.line > 0
+            ? "line " + std::to_string(e.line) + ": "
+            : std::string()) + e.msg + "\n";
     }
+
     return s;
 }
 
-// Grid cell -> editor position (center of the cell). Row 0 sits on the ground.
-inline float cellToX(int gx) { return gx * kCell + kHalf; }
-inline float cellToY(int gy) { return gy * kCell + kHalf + 90.f; }
+inline float cellToX(int gx) {
+    return gx * kCell + kHalf;
+}
+
+inline float cellToY(int gy) {
+    return gy * kCell + kHalf + 90.f;
+}
 
 } // namespace lb
-
 
 using namespace geode::prelude;
 
 class $modify(LBEditorUI, EditorUI) {
     bool init(LevelEditorLayer* editorLayer) {
         if (!EditorUI::init(editorLayer)) return false;
-/*
-        auto spr = ButtonSprite::create("AI");
-        auto btn = CCMenuItemSpriteExtra::create(spr, this, menu_selector(LBEditorUI::onAIBuild));
-
-        auto menu = CCMenu::create();
-        menu->setID("ai-builder-menu"_spr);
-        menu->addChild(btn);
 
         auto winSize = CCDirector::get()->getWinSize();
-        menu->setPosition({winSize.width - 40.f, winSize.height - 90.f});
-        this->addChild(menu, 100);
-*/
-        auto winSize = CCDirector::get()->getWinSize();
-        float bx = Mod::get()->getSavedValue<float>("ai-btn-x", winSize.width - 40.f);
-        float by = Mod::get()->getSavedValue<float>("ai-btn-y", winSize.height - 90.f);
+
+        float bx = Mod::get()->getSavedValue<float>(
+            "ai-btn-x",
+            winSize.width - 40.f
+        );
+
+        float by = Mod::get()->getSavedValue<float>(
+            "ai-btn-y",
+            winSize.height - 90.f
+        );
+
         auto spr = ButtonSprite::create("AI");
-        auto drag = DragButton::create(spr, ccp(bx, by), [this]() { this->onAIBuild(nullptr); });
+
+        auto drag = DragButton::create(
+            spr,
+            ccp(bx, by),
+            [this]() {
+                this->onAIBuild(nullptr);
+            }
+        );
+
         drag->setID("ai-builder-button"_spr);
         this->addChild(drag, 100);
+
         return true;
     }
 
     void onAIBuild(CCObject*) {
         std::string text = utils::clipboard::read();
+
         if (text.empty()) {
             FLAlertLayer::create(
                 "AI Level Builder",
                 "The clipboard is empty.\nCopy the level text first, then press this button.",
                 "OK"
             )->show();
+
             return;
         }
 
         auto result = lb::parse(lb::colors::rewrite(text));
 
-               if (!result.ok()) {
+        if (!result.ok()) {
+            lb::colors::clearTransient();
 
-lb::colors::clearTransient();
-
-            // Keep the user's original clipboard text unchanged.
             std::string shown;
             int n = 0;
+
             for (auto const& e : result.errors) {
                 if (n++ >= 6) {
                     shown += "...\n";
                     break;
                 }
-                shown += (e.line > 0 ? "line " + std::to_string(e.line) + ": " : std::string()) + e.msg + "\n";
+
+                shown += (
+                    e.line > 0
+                    ? "line " + std::to_string(e.line) + ": "
+                    : std::string()
+                ) + e.msg + "\n";
             }
+
             shown += "\nNothing was placed. Your clipboard was not changed.";
-            FLAlertLayer::create("AI Level Builder: errors", shown, "OK")->show();
+
+            FLAlertLayer::create(
+                "AI Level Builder: errors",
+                shown,
+                "OK"
+            )->show();
+
             return;
         }
 
@@ -439,29 +571,42 @@ lb::colors::clearTransient();
 
         createQuickPopup(
             "AI Level Builder",
-            lb::sim::playText(result.objects) + lb::sim::shortSummary(result.objects) + "\nPlace these objects in the editor?",
-            "Cancel", "Place",
-                       [objects, layer](FLAlertLayer*, bool place) {
+            lb::sim::playText(result.objects) +
+                lb::sim::shortSummary(result.objects) +
+                "\nPlace these objects in the editor?",
+            "Cancel",
+            "Place",
+            [objects, layer](FLAlertLayer*, bool place) {
                 if (!place) {
                     lb::colors::clearTransient();
                     return;
                 }
 
                 int placed = 0;
+
                 for (auto const& o : objects) {
-                    CCPoint pos = {lb::cellToX(o.gx), lb::cellToY(o.gy)};
+                    CCPoint pos = {
+                        lb::cellToX(o.gx),
+                        lb::cellToY(o.gy)
+                    };
+
                     auto obj = layer->createObject(o.id, pos, false);
+
                     if (!obj) continue;
-                    if (o.rot != 0) obj->setRotation(static_cast<float>(o.rot));
+
+                    if (o.rot != 0) {
+                        obj->setRotation(static_cast<float>(o.rot));
+                    }
+
                     ++placed;
                 }
 
-
-lb::colors::clearTransient();
+                lb::colors::clearTransient();
 
                 FLAlertLayer::create(
                     "AI Level Builder",
-                    "Placed " + std::to_string(placed) + " of " + std::to_string(objects.size()) +
+                    "Placed " + std::to_string(placed) +
+                        " of " + std::to_string(objects.size()) +
                         " objects. You can undo them in the editor.",
                     "OK"
                 )->show();
