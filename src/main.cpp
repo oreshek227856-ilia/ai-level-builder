@@ -226,6 +226,18 @@ inline ParseResult parse(const std::string& text) {
         if (toks.empty()) continue;
         if (toks[0].rfind("```", 0) == 0) continue;
 
+        // Color parser errors are passed through as a dedicated token.
+        if (toks[0].rfind("COLOR_ERROR:", 0) == 0) {
+            std::string message = toks[0].substr(12);
+
+            for (char& ch : message) {
+                if (ch == '_') ch = ' ';
+            }
+
+            r.errors.push_back({ln, "color: " + message});
+            continue;
+        }
+
         if (detail::normalizeName(toks[0]) == "scan_ids") {
             r.errors.push_back({
                 ln,
@@ -411,7 +423,7 @@ inline ParseResult parse(const std::string& text) {
                 });
             }
         }
-    } // Важно: закрывает while (std::getline(...))
+    } // closes while (std::getline(...))
 
     if (tooMany) {
         r.errors.push_back({
