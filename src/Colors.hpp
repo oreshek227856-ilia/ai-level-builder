@@ -25,48 +25,15 @@
 
 #ifndef LB_NO_GEODE
 namespace lb {
+
 inline std::string scanNames() {
     return hitboxscan::scanNames();
-}
-    std::ostringstream out;
-    auto* toolbox = ObjectToolbox::sharedState();
-    int count = 0;
-    for (int id = 1; id <= 2000; ++id) {
-        const char* frame = toolbox ? toolbox->intKeyToFrame(id) : nullptr;
-        if (!frame || !*frame) continue;
-        out << id << ':' << frame << '\n';
-        ++count;
-    }
-    std::string result = out.str();
-    geode::utils::clipboard::write(result);
-    geode::log::info("AI Level Builder: scan_names listed {} objects", count);
-    return result;
 }
 
 inline std::string scanBoxes() {
     return hitboxscan::scanBoxes();
 }
-    std::ostringstream out;
-    int count = 0;
-    for (int id = 1; id <= 2000; ++id) {
-        GameObject* object = GameObject::createWithKey(id);
-        if (!object) continue;
-        int type = static_cast<int>(object->m_objectType);
-        if (type != 0 && type != 2 && type != 25) continue;
-        object->setPosition(cocos2d::CCPoint(1000.f, 1000.f));
-        cocos2d::CCRect rect = object->getObjectRect();
-        out << id << ':' << type << ':' << object->m_width << ':'
-            << object->m_height << ':' << object->m_objectRadius << ':'
-            << object->m_customBoxOffset.x << ':' << object->m_customBoxOffset.y << ':'
-            << rect.size.width << ':' << rect.size.height << ':'
-            << (rect.origin.x - 1000.f) << ':' << (rect.origin.y - 1000.f) << '\n';
-        ++count;
-    }
-    std::string result = out.str();
-    geode::utils::clipboard::write(result);
-    geode::log::info("AI Level Builder: scan_boxes measured {} objects", count);
-    return result;
-}
+
 } // namespace lb
 #endif
 
