@@ -1,3 +1,4 @@
+
 #pragma once
 // Level colors from text for the AI Level Builder mod.
 // One color command per line. Color commands are rewritten to ordinary trigger objects.
@@ -202,12 +203,13 @@ inline int channelOf(const std::string& name) {
     if (name == "g2" || name == "ground2") return 1009;
     if (name == "mg" || name == "middleground") return 1013;
     if (name == "mg2" || name == "middleground2") return 1014;
+
     int value = 0;
     if (toInt(name, value)) {
         if ((value >= 1 && value <= 999) || value == 1000 || value == 1001 ||
             value == 1002 || value == 1003 || value == 1004 || value == 1005 ||
-            value == 1006 || value == 1007 || value == 1009 || value == 1013 ||
-            value == 1014) return value;
+            value == 1006 || value == 1007 || value == 1009 ||
+            value == 1013 || value == 1014) return value;
     }
     return 0;
 }
@@ -265,6 +267,7 @@ inline bool isCommand(const std::string& name, int* channel) {
         *channel = 0;
         return true;
     }
+
     static const struct { const char* name; int channel; } commands[] = {
         {"bg_color",1000},{"background_color",1000},{"ground_color",1001},
         {"g1_color",1001},{"line_color",1002},{"3dl_color",1003},
@@ -272,6 +275,7 @@ inline bool isCommand(const std::string& name, int* channel) {
         {"p2_color",1006},{"lbg_color",1007},{"ground2_color",1009},
         {"g2_color",1009},{"mg_color",1013},{"mg2_color",1014}
     };
+
     for (const auto& command : commands) {
         if (name == command.name) {
             *channel = command.channel;
@@ -308,9 +312,11 @@ inline std::string rewrite(const std::string& text) {
         const std::size_t newline = text.find('\n', position);
         const std::string line = text.substr(position,
             newline == std::string::npos ? std::string::npos : newline - position);
+
         std::string work = line;
         const std::size_t comment = work.find('#');
         if (comment != std::string::npos) work.resize(comment);
+
         const auto tokens = detail::split(work);
         int channel = 0;
 
@@ -328,10 +334,12 @@ inline std::string rewrite(const std::string& text) {
                     ++i;
                 }
             }
+
             params.channel = channel;
 
             if (bad.empty()) {
                 int r = 0, g = 0, b = 0;
+
                 if (i >= tokens.size()) {
                     bad = "need a color: R G B (0-255) or a name like red or 0xRRGGBB";
                 } else if (detail::hexColor(tokens[i], r, g, b) ||
@@ -339,28 +347,41 @@ inline std::string rewrite(const std::string& text) {
                     ++i;
                 } else {
                     int r1 = 0, g1 = 0, b1 = 0;
+
                     if (i + 2 < tokens.size() && detail::toInt(tokens[i], r1) &&
-                        detail::toInt(tokens[i + 1], g1) && detail::toInt(tokens[i + 2], b1)) {
-                        if (r1 < 0 || r1 > 255 || g1 < 0 || g1 > 255 || b1 < 0 || b1 > 255)
+                        detail::toInt(tokens[i + 1], g1) &&
+                        detail::toInt(tokens[i + 2], b1)) {
+
+                        if (r1 < 0 || r1 > 255 || g1 < 0 || g1 > 255 ||
+                            b1 < 0 || b1 > 255) {
                             bad = "R G B must be 0-255";
+                        }
+
                         r = r1; g = g1; b = b1;
                         i += 3;
                     } else {
                         bad = "need a color: R G B (0-255) or a name like red or 0xRRGGBB";
                     }
                 }
-                params.r = r; params.g = g; params.b = b;
+
+                params.r = r;
+                params.g = g;
+                params.b = b;
             }
 
             int x = 0;
+
             if (bad.empty()) {
                 int numberIndex = 0;
+
                 for (; i < tokens.size(); ++i) {
                     const std::string word = detail::norm(tokens[i]);
+
                     if (word == "blend" || word == "blending") {
                         params.blend = true;
                         continue;
                     }
+
                     if (numberIndex == 0) {
                         if (!detail::toInt(tokens[i], x) || x < 0 || x > kMaxX) {
                             bad = "x must be a whole number 0-3000";
@@ -368,14 +389,16 @@ inline std::string rewrite(const std::string& text) {
                         }
                     } else if (numberIndex == 1) {
                         float duration = 0.f;
-                        if (!detail::toFloat(tokens[i], duration) || duration < 0.f || duration > 60.f) {
+                        if (!detail::toFloat(tokens[i], duration) ||
+                            duration < 0.f || duration > 60.f) {
                             bad = "fade seconds must be 0-60";
                             break;
                         }
                         params.duration = duration;
                     } else if (numberIndex == 2) {
                         float opacity = 0.f;
-                        if (!detail::toFloat(tokens[i], opacity) || opacity < 0.f || opacity > 1.f) {
+                        if (!detail::toFloat(tokens[i], opacity) ||
+                            opacity < 0.f || opacity > 1.f) {
                             bad = "opacity must be 0-1";
                             break;
                         }
@@ -384,7 +407,12 @@ inline std::string rewrite(const std::string& text) {
                         bad = "too many values in the color line";
                         break;
                     }
+
                     ++numberIndex;
+                }
+
+                if (bad.empty() && numberIndex == 0) {
+                    bad = "x coordinate is required after the color value";
                 }
             }
 
@@ -393,12 +421,13 @@ inline std::string rewrite(const std::string& text) {
             } else {
                 const int index = perX[x]++;
                 const int y = 44 - index;
+
                 if (y < 1) {
                     output += detail::errLine("too many color triggers at one x");
                 } else {
                     pending()[{x, y}] = params;
-                    output += "id" + std::to_string(detail::triggerId(channel)) + " " +
-                        std::to_string(x) + " " + std::to_string(y);
+                    output += "id" + std::to_string(detail::triggerId(channel)) +
+                        " " + std::to_string(x) + " " + std::to_string(y);
                 }
             }
         } else {
@@ -408,16 +437,29 @@ inline std::string rewrite(const std::string& text) {
             if (tokens.size() >= 4) {
                 int rotation = 0;
                 int x1 = 0, x2 = 0, y1 = 0, y2 = 0;
-                const int objectId = detail::rotationObjectId(detail::norm(tokens[0]));
-                if (objectId > 0 && detail::toInt(tokens[3], rotation) &&
-                    (rotation == 0 || rotation == 90 || rotation == 180 || rotation == 270) &&
+
+                const int objectId =
+                    detail::rotationObjectId(detail::norm(tokens[0]));
+
+                if (objectId > 0 &&
+                    detail::toInt(tokens[3], rotation) &&
+                    (rotation == 0 || rotation == 90 ||
+                     rotation == 180 || rotation == 270) &&
                     detail::parseRange(tokens[1], x1, x2) &&
                     detail::parseRange(tokens[2], y1, y2) &&
-                    x1 >= 0 && x2 <= kMaxX && y1 >= 0 && y2 <= kMaxY) {
+                    x1 >= 0 && x2 <= kMaxX &&
+                    y1 >= 0 && y2 <= kMaxY) {
 
-                    const long long area = static_cast<long long>(x2 - x1 + 1) * (y2 - y1 + 1);
-                    if (area > 0 && area <= static_cast<long long>(kMaxExpandedCells - rotationCells)) {
+                    const long long area =
+                        static_cast<long long>(x2 - x1 + 1) *
+                        (y2 - y1 + 1);
+
+                    if (area > 0 &&
+                        area <= static_cast<long long>(
+                            kMaxExpandedCells - rotationCells)) {
+
                         rotationCells += static_cast<std::size_t>(area);
+
                         for (int x = x1; x <= x2; ++x) {
                             for (int y = y1; y <= y2; ++y) {
                                 rotations()[{x, y, objectId}] = rotation;
@@ -432,6 +474,7 @@ inline std::string rewrite(const std::string& text) {
         output += '\n';
         position = newline + 1;
     }
+
     return output;
 }
 
@@ -441,59 +484,119 @@ inline std::string rewrite(const std::string& text) {
 class $modify(LBColorsEditorLayer, LevelEditorLayer) {
     GameObject* createObject(int id, cocos2d::CCPoint pos, bool undo) {
         constexpr float kPadDrop = 12.f;
-        cocos2d::CCPoint placeAt = pos;
-        if (id == 35 || id == 67 || id == 140 || id == 1332) placeAt.y -= kPadDrop;
 
-        float boxWidth = 30.f, boxHeight = 30.f;
+        cocos2d::CCPoint placeAt = pos;
+
+        if (id == 35 || id == 67 || id == 140 || id == 1332) {
+            placeAt.y -= kPadDrop;
+        }
+
+        float boxWidth = 30.f;
+        float boxHeight = 30.f;
+
         const char* kind = lb::kindOfId(id);
-        if (kind && (std::string(kind) == "solid" || std::string(kind) == "hazard") &&
+
+        if (kind &&
+            (std::string(kind) == "solid" ||
+             std::string(kind) == "hazard") &&
             lb::boxes::dims(id, &boxWidth, &boxHeight)) {
 
-            const int gx = static_cast<int>(std::lround((pos.x - 15.f) / 30.f));
-            const int gy = static_cast<int>(std::lround((pos.y - 105.f) / 30.f));
+            const int gx =
+                static_cast<int>(std::lround((pos.x - 15.f) / 30.f));
+
+            const int gy =
+                static_cast<int>(std::lround((pos.y - 105.f) / 30.f));
+
             int rotation = 0;
-            auto it = lb::colors::rotations().find(std::make_tuple(gx, gy, id));
+
+            auto it = lb::colors::rotations().find(
+                std::make_tuple(gx, gy, id)
+            );
+
             if (it != lb::colors::rotations().end()) {
                 rotation = it->second;
                 lb::colors::rotations().erase(it);
             }
 
-            const float rotatedHeight = (rotation == 90 || rotation == 270) ? boxWidth : boxHeight;
+            const float rotatedHeight =
+                (rotation == 90 || rotation == 270)
+                    ? boxWidth
+                    : boxHeight;
+
             if (rotatedHeight < 29.9f) {
-                float shiftX = 0.f, shiftY = 0.f;
-                lb::boxes::alignShift(boxWidth, boxHeight, rotation, &shiftX, &shiftY);
+                float shiftX = 0.f;
+                float shiftY = 0.f;
+
+                lb::boxes::alignShift(
+                    boxWidth,
+                    boxHeight,
+                    rotation,
+                    &shiftX,
+                    &shiftY
+                );
+
                 placeAt.x += shiftX * 30.f;
                 placeAt.y += shiftY * 30.f;
             }
         }
 
-        GameObject* object = LevelEditorLayer::createObject(id, placeAt, undo);
+        GameObject* object =
+            LevelEditorLayer::createObject(id, placeAt, undo);
+
         auto& pending = lb::colors::pending();
+
         if (!object || pending.empty()) return object;
 
-        const int gx = static_cast<int>(std::lround((pos.x - 15.f) / 30.f));
-        const int gy = static_cast<int>(std::lround((pos.y - 105.f) / 30.f));
+        const int gx =
+            static_cast<int>(std::lround((pos.x - 15.f) / 30.f));
+
+        const int gy =
+            static_cast<int>(std::lround((pos.y - 105.f) / 30.f));
+
         auto it = pending.find({gx, gy});
+
         if (it == pending.end()) return object;
 
-        auto* effect = geode::cast::typeinfo_cast<EffectGameObject*>(object);
+        auto* effect =
+            geode::cast::typeinfo_cast<EffectGameObject*>(object);
+
         if (effect) {
             const auto& params = it->second;
+
             effect->m_triggerTargetColor = cocos2d::ccc3(
                 static_cast<GLubyte>(params.r),
                 static_cast<GLubyte>(params.g),
                 static_cast<GLubyte>(params.b)
             );
+
             effect->m_duration = params.duration;
             effect->m_opacity = params.opacity;
             effect->m_usesBlending = params.blend;
             effect->m_tintGround = false;
-            if (id == 899) effect->m_targetGroupID = params.channel;
-            geode::log::info("AI Level Builder: color trigger id {} channel {} rgb {} {} {}",
-                id, params.channel, params.r, params.g, params.b);
+
+            // Special Geometry Dash player color channels.
+            effect->m_usesPlayerColor1 = (params.channel == 1005);
+            effect->m_usesPlayerColor2 = (params.channel == 1006);
+
+            if (id == 899) {
+                effect->m_targetGroupID = params.channel;
+            }
+
+            geode::log::info(
+                "AI Level Builder: color trigger id {} channel {} rgb {} {} {}",
+                id,
+                params.channel,
+                params.r,
+                params.g,
+                params.b
+            );
         } else {
-            geode::log::warn("AI Level Builder: object {} is not an EffectGameObject, color not applied", id);
+            geode::log::warn(
+                "AI Level Builder: object {} is not an EffectGameObject, color not applied",
+                id
+            );
         }
+
         pending.erase(it);
         return object;
     }
