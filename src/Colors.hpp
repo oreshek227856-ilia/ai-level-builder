@@ -16,6 +16,7 @@
 #include "Boxes.hpp"
 #include "Catalog.hpp"
 #include "Limits.hpp"
+#include "HitboxScanner.hpp"
 
 #ifndef LB_NO_GEODE
 #include <Geode/Geode.hpp>
@@ -25,6 +26,8 @@
 #ifndef LB_NO_GEODE
 namespace lb {
 inline std::string scanNames() {
+    return hitboxscan::scanNames();
+}
     std::ostringstream out;
     auto* toolbox = ObjectToolbox::sharedState();
     int count = 0;
@@ -41,6 +44,8 @@ inline std::string scanNames() {
 }
 
 inline std::string scanBoxes() {
+    return hitboxscan::scanBoxes();
+}
     std::ostringstream out;
     int count = 0;
     for (int id = 1; id <= 2000; ++id) {
