@@ -1,4 +1,3 @@
-
 #include <Geode/Geode.hpp>
 #include <Geode/modify/EditorUI.hpp>
 #include "Sim.hpp"
@@ -226,7 +225,6 @@ inline ParseResult parse(const std::string& text) {
         if (toks.empty()) continue;
         if (toks[0].rfind("```", 0) == 0) continue;
 
-        // Color parser errors are passed through as a dedicated token.
         if (toks[0].rfind("COLOR_ERROR:", 0) == 0) {
             std::string message = toks[0].substr(12);
 
@@ -423,7 +421,7 @@ inline ParseResult parse(const std::string& text) {
                 });
             }
         }
-    } // closes while (std::getline(...))
+    }
 
     if (tooMany) {
         r.errors.push_back({
@@ -540,6 +538,69 @@ class $modify(LBEditorUI, EditorUI) {
             FLAlertLayer::create(
                 "AI Level Builder",
                 "The clipboard is empty.\nCopy the level text first, then press this button.",
+                "OK"
+            )->show();
+
+            return;
+        }
+
+        // Scanner commands are standalone actions.
+        // They must never be converted into a fake level object
+        // or sent through the normal level parser.
+        std::string scanCommand = text;
+
+        scanCommand.erase(
+            std::remove_if(
+                scanCommand.begin(),
+                scanCommand.end(),
+                [](unsigned char c) {
+                    return std::isspace(c) != 0;
+                }
+            ),
+            scanCommand.end()
+        );
+
+        std::transform(
+            scanCommand.begin(),
+            scanCommand.end(),
+            scanCommand.begin(),
+            [](unsigned char c) {
+                return static_cast<char>(std::tolower(c));
+            }
+        );
+
+        if (scanCommand == "scan_boxes" ||
+            scanCommand == "scan_names") {
+
+            const std::string csv =
+                scanCommand == "scan_boxes"
+                    ? lb::scanBoxes()
+                    : lb::scanNames();
+
+            lb::colors::clearTransient();
+
+            if (csv.empty()) {
+                FLAlertLayer::create(
+                    "AI Level Builder: scan failed",
+                    "The object scanner could not access the Geometry Dash object toolbox. No level objects were placed. Check the Geode log for details.",
+                    "OK"
+                )->show();
+
+                return;
+            }
+
+            std::size_t records = static_cast<std::size_t>(
+                std::count(csv.begin(), csv.end(), '\n')
+            );
+
+            if (records > 0) {
+                --records;
+            }
+
+            FLAlertLayer::create(
+                "AI Level Builder: scan complete",
+                "Copied " + std::to_string(records) +
+                    " CSV records to the clipboard. No level objects were placed. Paste the CSV into a text file if you want to save the scan.",
                 "OK"
             )->show();
 
