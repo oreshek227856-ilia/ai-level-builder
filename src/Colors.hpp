@@ -264,15 +264,6 @@ inline std::string rewrite(const std::string& text) {
     // Let the main parser report its normal input-size error without scanning a large string here.
     if (text.size() > kMaxInputBytes) return text;
 
-#ifndef LB_NO_GEODE
-    {
-        std::string command = text;
-        command.erase(std::remove_if(command.begin(), command.end(),
-            [](unsigned char c) { return std::isspace(c) != 0; }), command.end());
-        if (command == "scan_boxes") { lb::scanBoxes(); return "block 0 0\n"; }
-        if (command == "scan_names") { lb::scanNames(); return "block 0 0\n"; }
-    }
-#endif
 
     std::map<int, int> perX;
     std::string output;
