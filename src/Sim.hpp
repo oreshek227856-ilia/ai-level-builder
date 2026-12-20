@@ -274,6 +274,7 @@ inline Result check(const std::vector<Obj>& objs, float margin) {
         } else if (isSpike(o.name) || isSaw(o.name)) {
             bool kn = true;
             addRect(spikeRects, spikeCol, hazardRect(idOfName(o.name), rotFor(o), o.x, o.y, &kn));
+    if (!kn) ++res.approx;
         } else if (orbPower(o.name) > 0.f) {
             orbCol[o.x].push_back(static_cast<int>(orbs.size()));
             orbs.push_back({o.x, o.y, orbPower(o.name)});
