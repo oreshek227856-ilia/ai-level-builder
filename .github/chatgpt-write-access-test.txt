@@ -1,0 +1,3 @@
+Temporary GitHub write-access verification file.
+Created on an isolated test branch by the ChatGPT GitHub integration.
+This file is not part of the mod and should not be merged into main.
