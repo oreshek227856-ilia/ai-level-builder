@@ -271,10 +271,10 @@ inline Result check(const std::vector<Obj>& objs, float margin) {
                 for (int c = static_cast<int>(std::floor(sl.x)); c <= static_cast<int>(std::floor(sl.x + sl.w)); ++c)
                     slopeCol[c].push_back(idx);
             }
-        } else if (isSpike(o.name) || isSaw(o.name)) {
+                } else if (isSpike(o.name) || isSaw(o.name)) {
             bool kn = true;
             addRect(spikeRects, spikeCol, hazardRect(idOfName(o.name), rotFor(o), o.x, o.y, &kn));
-    if (!kn) ++res.approx;
+            if (!kn) ++res.approx;
         } else if (orbPower(o.name) > 0.f) {
             orbCol[o.x].push_back(static_cast<int>(orbs.size()));
             orbs.push_back({o.x, o.y, orbPower(o.name)});
@@ -705,9 +705,16 @@ inline std::string playText(const V& objects) {
     Result exact = check(objs, 0.f);
     bool partial = !exact.skipped.empty();
     std::string s;
-    if (!exact.ok) {
-        s = "Playability: NOT passable near cell " + std::to_string(static_cast<int>(exact.failX)) +
-            " (" + exact.why + ")\n";
+       if (!exact.ok) {
+        if (partial) {
+            s = "Playability: NOT verified (known objects block the modeled path near cell " +
+                std::to_string(static_cast<int>(exact.failX)) + ", " + exact.why +
+                "; some objects were not simulated)\n";
+        } else {
+            s = "Playability: NOT passable near cell " +
+                std::to_string(static_cast<int>(exact.failX)) +
+                " (" + exact.why + ")\n";
+        }
     } else {
         Result safe = check(objs, 0.25f);
         std::string base = safe.ok ? "passable, comfortable timing" : "passable, but VERY tight timing";
@@ -719,8 +726,8 @@ inline std::string playText(const V& objects) {
         if (sk.size() > 60) sk = sk.substr(0, 57) + "...";
         s += "Not taken into account: " + sk + "\n";
     }
-    if (exact.approx > 0)
-        s += "Approximated (idNNN blocks/spikes): " + std::to_string(exact.approx) + "\n";
+       if (exact.approx > 0)
+        s += "Approximate collision assumptions: " + std::to_string(exact.approx) + " object(s)\n";
     return s;
 }
 
