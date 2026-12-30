@@ -33,6 +33,22 @@ inline void writeFloat(std::ostringstream& out, float value) {
     out << std::fixed << std::setprecision(4) << value;
 }
 
+ // A nested pool releases each temporary GameObject and its child sprites before
+ // scanning the next ID, instead of retaining thousands of probes until frame end.
+class ScopedScanAutoreleasePool {
+public:
+    ScopedScanAutoreleasePool() {
+        cocos2d::CCPoolManager::sharedPoolManager()->push();
+    }
+
+    ~ScopedScanAutoreleasePool() {
+        cocos2d::CCPoolManager::sharedPoolManager()->pop();
+    }
+
+    ScopedScanAutoreleasePool(const ScopedScanAutoreleasePool&) = delete;
+    ScopedScanAutoreleasePool& operator=(const ScopedScanAutoreleasePool&) = delete;
+};
+
 inline std::string scanNames() {
     std::ostringstream out;
     auto* toolbox = ObjectToolbox::sharedState();
@@ -95,6 +111,7 @@ inline std::string scanBoxes() {
 
         ++foundFrames;
 
+        ScopedScanAutoreleasePool objectPool;
         GameObject* object = GameObject::createWithKey(id);
         if (!object) {
             ++failed;
