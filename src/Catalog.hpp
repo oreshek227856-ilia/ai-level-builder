@@ -63,14 +63,16 @@ inline const std::vector<CatalogEntry>& catalogData() {
 // Maps a GD object type to the kind used by the mod.
 inline const char* kindForType(int t) {
     switch (t) {
-        case 0: case 25: return "solid";
-        case 2: return "hazard";
-        case 7: return "decor";
-        case 8: case 9: case 10: case 34: return "pad";
-        case 11: case 12: case 13: case 29: case 32: case 35: case 37: case 38: return "orb";
+        // Numeric values match Geode's GameObjectType enum.
+        case 0: case 21: case 25: case 39: return "solid"; // Solid, Breakable, Slope, CollisionObject
+        case 2: case 47: return "hazard"; // Hazard, AnimatedHazard
+        case 7: return "decor"; // Decoration
+        case 8: case 9: case 10: case 34: case 44: return "pad"; // jump / gravity / spider pads
+        case 11: case 12: case 13: case 29: case 32: case 35: case 36:
+        case 37: case 38: case 43: case 46: return "orb"; // rings and orbs
         case 3: case 4: case 5: case 6: case 14: case 15: case 16: case 17: case 18: case 19:
-        case 23: case 24: case 26: case 27: case 28: case 33: case 41: return "portal";
-        case 20: return "trigger";
+        case 23: case 24: case 26: case 27: case 28: case 33: case 41: case 42: return "portal";
+        case 20: case 45: return "trigger"; // Modifier, EnterEffectObject
         default: return "other";
     }
 }

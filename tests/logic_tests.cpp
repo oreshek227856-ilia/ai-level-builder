@@ -1,0 +1,59 @@
+#include "Sim.hpp"
+
+#include <iostream>
+#include <string>
+#include <vector>
+
+namespace {
+
+int failures = 0;
+
+void expect(bool condition, const char* message) {
+    if (condition) return;
+    std::cerr << "FAIL: " << message << '\n';
+    ++failures;
+}
+
+} // namespace
+
+int main() {
+    using namespace lb;
+    using namespace lb::sim;
+
+    expect(std::string(kindForType(21)) == "solid", "Breakable objects are classified as solid");
+    expect(std::string(kindForType(39)) == "solid", "CollisionObject objects are classified as solid");
+    expect(std::string(kindForType(43)) == "orb", "SpiderOrb objects are classified as orbs");
+    expect(std::string(kindForType(44)) == "pad", "SpiderPad objects are classified as pads");
+    expect(std::string(kindForType(45)) == "trigger", "EnterEffectObject objects are classified as triggers");
+    expect(std::string(kindForType(46)) == "orb", "TeleportOrb objects are classified as orbs");
+    expect(std::string(kindForType(47)) == "hazard", "AnimatedHazard objects are classified as hazards");
+    expect(rawIdType("id918") == 47, "known animated-hazard ID resolves to its object type");
+    expect(kindOfId(918) && std::string(kindOfId(918)) == "hazard",
+           "known animated-hazard ID is accepted as a hazard");
+
+    const Result empty = check({}, 0.f);
+    expect(empty.ok, "empty modeled section is passable");
+
+    const Result singleBlock = check({Obj{"block", 0, 0, 0}}, 0.f);
+    expect(singleBlock.ok, "a single ground block can be crossed by a jump");
+
+    std::vector<Obj> tallWall;
+    for (int y = 0; y <= 45; ++y) tallWall.push_back(Obj{"block", 0, y, 0});
+    const Result wall = check(tallWall, 0.f);
+    expect(!wall.ok, "a full-height wall blocks the modeled path");
+
+    const Result animatedHazard = check({Obj{"id918", 5, 0, 0}}, 0.f);
+    expect(animatedHazard.skipped.empty(), "animated hazard is modeled instead of silently skipped");
+    expect(animatedHazard.approx > 0, "animated hazard is explicitly marked approximate");
+
+    const Result unknownPortal = check({Obj{"gravity_flip", 5, 0, 0}}, 0.f);
+    expect(!unknownPortal.skipped.empty(), "unsupported gameplay portals are reported as skipped");
+
+    if (failures != 0) {
+        std::cerr << failures << " test(s) failed\n";
+        return 1;
+    }
+
+    std::cout << "All AI Level Builder logic tests passed\n";
+    return 0;
+}

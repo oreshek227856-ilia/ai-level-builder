@@ -35,6 +35,8 @@ struct Obj {
 
 struct Result {
     bool ok = false;
+    // True when the state-search cap discarded possible paths; a failed result is then inconclusive.
+    bool incomplete = false;
     float failX = 0.f;       // cell where every attempt died
     std::string why;         // "spike" or "wall"
     std::string skipped;     // names of objects the simulator can't handle
@@ -45,6 +47,7 @@ constexpr float kSpeed = 311.58f / 30.f / 60.f;   // cells per frame
 constexpr float kV0 = 11.180032f / 30.f;          // jump speed, cells per frame
 constexpr float kG = 0.958199f / 30.f;            // gravity, cells per frame^2
 constexpr int kSub = 4;                           // substeps per frame
+constexpr std::size_t kMaxStatesPerFrame = 3000;    // bounded search workload
 constexpr float kStartX = -4.f;
 // A hazard kills when it is closer than this (in cells) to the cube's side, measured on the in-game path
 // preview: the cube died with its centre 0.68 cells before a small spike. Set 0.0 for the full cube width.
@@ -247,7 +250,7 @@ inline Result check(const std::vector<Obj>& objs, float margin) {
     for (auto const& o : objs) {
         maxX = std::max(maxX, o.x);
         int rt = rawIdType(o.name);
-        if (isSolid(o.name) || isSlab(o.name)) {
+        if (isSolid(o.name) || isSlab(o.name) || rt == 21 || rt == 39) {
             bool kn = true;
             addRect(solidRects, solidCol, solidRect(idOfName(o.name), rotFor(o), o.x, o.y, &kn));
             if (!kn) ++res.approx;
@@ -271,10 +274,12 @@ inline Result check(const std::vector<Obj>& objs, float margin) {
                 for (int c = static_cast<int>(std::floor(sl.x)); c <= static_cast<int>(std::floor(sl.x + sl.w)); ++c)
                     slopeCol[c].push_back(idx);
             }
-                } else if (isSpike(o.name) || isSaw(o.name)) {
+        } else if (isSpike(o.name) || isSaw(o.name) || rt == 47) {
             bool kn = true;
             addRect(spikeRects, spikeCol, hazardRect(idOfName(o.name), rotFor(o), o.x, o.y, &kn));
-            if (!kn) ++res.approx;
+            // Animated hazards use a generic hazard envelope until their exact collision
+            // geometry is measured. Unknown dimensions are also approximated.
+            if (!kn || rt == 47) ++res.approx;
         } else if (orbPower(o.name) > 0.f) {
             orbCol[o.x].push_back(static_cast<int>(orbs.size()));
             orbs.push_back({o.x, o.y, orbPower(o.name)});
@@ -660,7 +665,10 @@ inline Result check(const std::vector<Obj>& objs, float margin) {
             res.why = lastWhy;
             return res;
         }
-        if (nxt.size() > 3000) nxt.resize(3000);
+        if (nxt.size() > kMaxStatesPerFrame) {
+            nxt.resize(kMaxStatesPerFrame);
+            res.incomplete = true;
+        }
         cur.swap(nxt);
     }
     res.ok = true;
@@ -705,11 +713,13 @@ inline std::string playText(const V& objects) {
     Result exact = check(objs, 0.f);
     bool partial = !exact.skipped.empty();
     std::string s;
-       if (!exact.ok) {
-        if (partial) {
-            s = "Playability: NOT verified (known objects block the modeled path near cell " +
-                std::to_string(static_cast<int>(exact.failX)) + ", " + exact.why +
-                "; some objects were not simulated)\n";
+    if (!exact.ok) {
+        if (partial || exact.incomplete) {
+            s = "Playability: NOT verified (no modeled path survived near cell " +
+                std::to_string(static_cast<int>(exact.failX)) + " (" + exact.why + ")";
+            if (exact.incomplete) s += "; search state limit reached";
+            if (partial) s += "; some objects were not simulated";
+            s += ")\n";
         } else {
             s = "Playability: NOT passable near cell " +
                 std::to_string(static_cast<int>(exact.failX)) +
@@ -717,7 +727,11 @@ inline std::string playText(const V& objects) {
         }
     } else {
         Result safe = check(objs, 0.25f);
-        std::string base = safe.ok ? "passable, comfortable timing" : "passable, but VERY tight timing";
+        std::string base = safe.ok
+            ? "passable, comfortable timing"
+            : safe.incomplete
+                ? "passable, timing margin not verified (search state limit reached)"
+                : "passable, but VERY tight timing";
         s = partial ? "Playability: checked only partly (" + base + " for cube parts)\n"
                     : "Playability: " + base + "\n";
     }
@@ -726,7 +740,7 @@ inline std::string playText(const V& objects) {
         if (sk.size() > 60) sk = sk.substr(0, 57) + "...";
         s += "Not taken into account: " + sk + "\n";
     }
-       if (exact.approx > 0)
+    if (exact.approx > 0)
         s += "Approximate collision assumptions: " + std::to_string(exact.approx) + " object(s)\n";
     return s;
 }
