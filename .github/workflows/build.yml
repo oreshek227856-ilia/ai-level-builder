@@ -40,3 +40,9 @@ jobs:
 
       - name: Run logic tests
         run: ./logic-tests
+
+      - name: Compile parser tests
+        run: g++ -std=c++20 -Wall -Wextra -Wpedantic -Isrc tests/parser_tests.cpp -o parser-tests
+
+      - name: Run parser tests
+        run: ./parser-tests
