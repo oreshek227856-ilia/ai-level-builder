@@ -45,6 +45,12 @@ int main() {
     const Result otherSlope = check({Obj{"id291", 5, 0, 0}}, 0.f);
     expect(otherSlope.approx > 0, "non-reference slope geometry is explicitly marked approximate");
 
+    const Result standardSpike = check({Obj{"spike", 5, 0, 0}}, 0.f);
+    expect(standardSpike.approx > 0, "standard spike collision envelope is marked approximate");
+
+    const Result orb = check({Obj{"yellow_orb", 5, 0, 0}}, 0.f);
+    expect(orb.approx > 0, "orb activation window is marked approximate");
+
     const Result animatedHazard = check({Obj{"id918", 5, 0, 0}}, 0.f);
     expect(animatedHazard.skipped.empty(), "animated hazard is modeled instead of silently skipped");
     expect(animatedHazard.approx > 0, "animated hazard is explicitly marked approximate");
