@@ -271,7 +271,7 @@ inline ParseResult parse(const std::string& text) {
             if (name.size() > 2 &&
                 name.rfind("id", 0) == 0 &&
                 detail::parseInt(name.substr(2), rawId) &&
-                rawId >= 1 && rawId <= 4500) {
+                rawId >= 1 && rawId <= kLastObjectID) {
 
                 const char* rk = kindOfId(rawId);
 

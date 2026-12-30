@@ -9,6 +9,8 @@
 #include <Geode/Geode.hpp>
 #include <Geode/cocos/cocoa/CCAutoreleasePool.h>
 
+#include "Limits.hpp"
+
 #include <iomanip>
 #include <sstream>
 #include <string>
@@ -16,7 +18,6 @@
 namespace lb::hitboxscan {
 
 constexpr int kFirstObjectID = 1;
-constexpr int kLastObjectID = 4500;
 constexpr float kProbeX = 1000.f;
 constexpr float kProbeY = 1000.f;
 

@@ -36,6 +36,12 @@ int main() {
     expect(errorText(unknownRaw).find("not in the verified catalog") != std::string::npos,
            "unknown catalog IDs are not falsely reported as nonexistent");
 
+    const auto highestObjectId = parse("id4539 0 0\n");
+    expect(!highestObjectId.ok(),
+           "the current maximum Geometry Dash object ID is within the accepted scan range");
+    expect(errorText(highestObjectId).find("not in the verified catalog") != std::string::npos,
+           "newly scanned IDs remain rejected until their semantic type is verified");
+
     const auto duplicate = parse("block 0 0\nblock 0 0\n");
     expect(duplicate.ok() && duplicate.objects.size() == 1,
            "duplicate same-ID objects are skipped without invalidating the parse");
