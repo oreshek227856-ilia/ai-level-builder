@@ -574,7 +574,9 @@ class $modify(LBColorsEditorLayer, LevelEditorLayer) {
             effect->m_usesPlayerColor2 = (params.channel == 1006);
 
             if (id == 899) {
-                effect->m_targetGroupID = params.channel;
+                // For the generic Color Trigger, getTargetColorIndex() returns
+                // EnhancedGameObject::m_targetColor (property 23), not m_targetGroupID.
+                effect->m_targetColor = params.channel;
             }
 
             geode::log::info(
