@@ -108,6 +108,11 @@ int main() {
            "invalid activation indices do not corrupt activation history");
 
     const Result orb = check({Obj{"yellow_orb", 5, 0, 0}}, 0.f);
+    expect(orb.assumesDefaultOneShot,
+           "orb checks disclose that Multi Activate is not represented by the current input");
+    const Result pad = check({Obj{"yellow_pad", 5, 0, 0}}, 0.f);
+    expect(pad.assumesDefaultOneShot,
+           "pad checks disclose that Multi Activate is not represented by the current input");
     expect(orb.approx > 0, "orb activation window is marked approximate");
 
     const Result rawYellowOrb = check({Obj{"id36", 5, 0, 0}}, 0.f);
