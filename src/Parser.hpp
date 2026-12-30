@@ -178,25 +178,31 @@ inline ParseResult parse(const std::string& text) {
         return r;
     }
 
-    std::size_t lineCount = 0;
+    std::size_t lineCount = 1;
     std::size_t lineStart = 0;
 
-    for (std::size_t i = 0; i <= text.size(); ++i) {
-        if (i == text.size() || text[i] == '\n') {
-            ++lineCount;
-
-            if (lineCount > kMaxLines) {
-                r.errors.push_back({0, "too many lines (maximum 1024)"});
-                return r;
-            }
-
+    for (std::size_t i = 0; i < text.size(); ++i) {
+        if (text[i] == '\n') {
             if (i - lineStart > kMaxLineBytes) {
                 r.errors.push_back({0, "line too long (maximum 1024 bytes)"});
                 return r;
             }
 
+            // A trailing newline terminates the current line; it does not add
+            // another line to the input consumed by std::getline.
+            if (i + 1 < text.size()) ++lineCount;
             lineStart = i + 1;
         }
+    }
+
+    if (text.size() - lineStart > kMaxLineBytes) {
+        r.errors.push_back({0, "line too long (maximum 1024 bytes)"});
+        return r;
+    }
+
+    if (lineCount > kMaxLines) {
+        r.errors.push_back({0, "too many lines (maximum 1024)"});
+        return r;
     }
 
     std::unordered_map<std::string, const ObjectDef*> byName;
