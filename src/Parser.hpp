@@ -245,7 +245,7 @@ inline ParseResult parse(const std::string& text) {
         if (detail::normalizeName(toks[0]) == "scan_ids") {
             r.errors.push_back({
                 ln,
-                "scan_ids is disabled in normal level input"
+                "scan_ids is not supported; use scan_names or scan_boxes"
             });
             continue;
         }
