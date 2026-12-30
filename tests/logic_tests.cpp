@@ -55,6 +55,10 @@ int main() {
     const Result standardSpike = check({Obj{"spike", 5, 0, 0}}, 0.f);
     expect(standardSpike.approx > 0, "standard spike collision envelope is marked approximate");
 
+    const Result speedPortal = check({Obj{"speed_fast", 5, 0, 0}}, 0.f);
+    expect(speedPortal.approx > 0,
+           "speed portal x-only activation is explicitly marked approximate");
+
     const Result orb = check({Obj{"yellow_orb", 5, 0, 0}}, 0.f);
     expect(orb.approx > 0, "orb activation window is marked approximate");
 
