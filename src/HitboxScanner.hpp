@@ -89,8 +89,8 @@ inline std::string scanBoxes() {
         return {};
     }
 
-    // object_type is the raw field on a temporary GameObject; it is not a complete
-    // semantic ID classification. Use Catalog.hpp for verified classifications.
+    // customSetup() supplies the native per-ID object type and base dimensions.
+    // The verified ID catalog remains the authority for semantic classification.
     out
         << "object_id,frame_name,object_type,"
         << "base_width,base_height,object_radius,"
@@ -119,6 +119,14 @@ inline std::string scanBoxes() {
             ++failed;
             continue;
         }
+
+        // createWithKey() assigns the ID and creates the correct subclass, but
+        // does not run the per-ID setup used by the editor. Without customSetup(),
+        // object type and native dimensions can remain at sprite-frame defaults.
+        // Scanning runs from EditorUI; force editor mode on this temporary object
+        // so customSetup() does not create gameplay-only particles/effects.
+        object->m_editorEnabled = true;
+        object->customSetup();
 
         // GameObject::getRealPosition() reads m_positionX/m_positionY.
         // setPosition() updates the Cocos node position but does not update those
