@@ -38,10 +38,13 @@ int main() {
     const Result longTrack = check({Obj{"block", 3000, 0, 0}}, 0.f);
     expect(longTrack.exploredTransitions <= kMaxTransitionsPerCheck,
            "long simulator searches never exceed the configured transition budget");
-    expect(longTrack.workLimited,
-           "a long open track exercises the simulator CPU-work limit");
-    expect(!longTrack.ok && longTrack.incomplete,
-           "a search stopped by the CPU budget is reported as inconclusive");
+    expect(!longTrack.workLimited || (!longTrack.ok && longTrack.incomplete),
+           "any long-track search stopped by the CPU budget is reported as inconclusive");
+
+    const Result forcedBudget = check({Obj{"block", 3000, 0, 0}}, 0.f, 1);
+    expect(forcedBudget.workLimited && !forcedBudget.ok && forcedBudget.incomplete &&
+           forcedBudget.exploredTransitions == 1,
+           "an exhausted CPU budget stops the search and marks the result inconclusive");
 
     const Result singleBlock = check({Obj{"block", 0, 0, 0}}, 0.f);
     expect(singleBlock.ok, "a single ground block can be crossed by a jump");
