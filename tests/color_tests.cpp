@@ -26,6 +26,11 @@ int main() {
                "named RGB values and background channel are parsed");
     }
 
+    expect(detail::matchesTrigger(29, pending().at({10, 44})),
+           "background command matches its dedicated trigger ID");
+    expect(!detail::matchesTrigger(899, pending().at({10, 44})),
+           "background parameters are not consumed by a different trigger at the same cell");
+
     const std::string custom = rewrite("color 123 0x112233 20\n");
     expect(custom.find("id899 20 44") != std::string::npos,
            "custom color channel expands to the generic color trigger");
@@ -34,6 +39,10 @@ int main() {
         expect(p.channel == 123 && p.r == 17 && p.g == 34 && p.b == 51,
                "hex color and numeric channel are decoded");
     }
+    expect(detail::matchesTrigger(899, pending().at({20, 44})),
+           "custom channel parameters match the generic color trigger");
+    expect(!detail::matchesTrigger(29, pending().at({20, 44})),
+           "custom channel parameters cannot be consumed by the background trigger");
 
     const std::string specialChannels = rewrite(
         "p1_color red 4\np2_color blue 5\nlbg_color white 6\n"
