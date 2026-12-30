@@ -46,3 +46,9 @@ jobs:
 
       - name: Run parser tests
         run: ./parser-tests
+
+      - name: Compile color tests
+        run: g++ -std=c++20 -Wall -Wextra -Wpedantic -DLB_NO_GEODE -Isrc tests/color_tests.cpp -o color-tests
+
+      - name: Run color tests
+        run: ./color-tests
