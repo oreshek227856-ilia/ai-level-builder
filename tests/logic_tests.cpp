@@ -1,4 +1,5 @@
 #include "Sim.hpp"
+#include "Parser.hpp"
 
 #include <iostream>
 #include <string>
@@ -59,6 +60,17 @@ int main() {
     const std::string rawOrbSummary = shortSummary(std::vector<SummaryObject>{{"id36", 1, 0, 0}});
     expect(rawOrbSummary.find("orbs 1") != std::string::npos,
            "raw catalog orb IDs are counted as orbs in the popup summary");
+
+    std::vector<Placed> definiteWall;
+    for (int y = 0; y <= 45; ++y) definiteWall.push_back({"block", 1, 0, y, 0});
+    const std::string definiteWallText = playText(definiteWall);
+    expect(definiteWallText.find("no path found in this model") != std::string::npos,
+           "negative playability output is explicitly scoped to the simulator model");
+
+    definiteWall.push_back({"spike", 8, 2, 0, 0});
+    const std::string approximateWallText = playText(definiteWall);
+    expect(approximateWallText.find("NOT verified") != std::string::npos,
+           "a failed search with approximate collision geometry is not presented as definitive");
 
     const Result unknownPortal = check({Obj{"gravity_flip", 5, 0, 0}}, 0.f);
     expect(!unknownPortal.skipped.empty(), "unsupported gameplay portals are reported as skipped");
