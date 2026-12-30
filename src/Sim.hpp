@@ -760,13 +760,19 @@ inline std::string shortSummary(const V& objects) {
     for (auto const& o : objects) {
         std::string n = std::string(o.name);
         if (o.gx > maxX) maxX = o.gx;
-        if (detail::isColorTrigger(n)) ++colors;
-        else if (n.rfind("id", 0) == 0 && detail::idOfName(n) > 0 && lb::kindOfId(detail::idOfName(n)) != nullptr &&
-                 (std::string(lb::kindOfId(detail::idOfName(n))) == "solid" ||
-                  std::string(lb::kindOfId(detail::idOfName(n))) == "hazard")) {
-            if (std::string(lb::kindOfId(detail::idOfName(n))) == "solid") ++blocks; else ++spikes;
-        }
-        else if (n.find("portal") != std::string::npos || n.rfind("speed_", 0) == 0 ||
+        if (detail::isColorTrigger(n)) {
+            ++colors;
+        } else if (n.rfind("id", 0) == 0) {
+            const int id = detail::idOfName(n);
+            const char* rawKind = id > 0 ? lb::kindOfId(id) : nullptr;
+            const std::string kind = rawKind ? rawKind : "";
+            if (kind == "solid") ++blocks;
+            else if (kind == "hazard") ++spikes;
+            else if (kind == "orb") ++orbs;
+            else if (kind == "pad") ++pads;
+            else if (kind == "portal") ++portals;
+            else ++other;
+        } else if (n.find("portal") != std::string::npos || n.rfind("speed_", 0) == 0 ||
             n.rfind("gravity_", 0) == 0 || n.rfind("size_", 0) == 0 || n.rfind("dual_", 0) == 0 ||
             n.rfind("mirror_", 0) == 0) ++portals;
         else if (n.find("orb") != std::string::npos) ++orbs;
