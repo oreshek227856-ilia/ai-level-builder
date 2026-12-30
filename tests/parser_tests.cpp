@@ -84,6 +84,11 @@ int main() {
     expect(!areaLimit.ok() && errorText(areaLimit).find("area too big") != std::string::npos,
            "a single range exceeding the object limit is rejected");
 
+    const auto obsoleteScanner = parse("scan_ids\n");
+    expect(!obsoleteScanner.ok() &&
+           errorText(obsoleteScanner).find("use scan_names or scan_boxes") != std::string::npos,
+           "unsupported scan_ids input points to the available scanner commands");
+
     const auto noObjects = parse("# only a comment\n");
     expect(!noObjects.ok(), "comment-only input is rejected as empty");
 
