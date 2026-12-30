@@ -1,4 +1,3 @@
-#define LB_NO_GEODE
 #include "Colors.hpp"
 
 #include <iostream>
