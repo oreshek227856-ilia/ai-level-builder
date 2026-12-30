@@ -39,15 +39,15 @@ int main() {
     State closeB;
     closeA.y = 1.0001f;
     closeB.y = 1.0003f;
-    expect(detail::stateKey(closeA) != detail::stateKey(closeB),
+    expect(lb::sim::detail::stateKey(closeA) != lb::sim::detail::stateKey(closeB),
            "state identity preserves the simulator's 1e-4 position precision");
     closeB = closeA;
     closeB.lastOrb = 0;
-    expect(detail::stateKey(closeA) != detail::stateKey(closeB),
+    expect(lb::sim::detail::stateKey(closeA) != lb::sim::detail::stateKey(closeB),
            "state identity includes orb activation history");
     closeB = closeA;
     closeB.gr = false;
-    expect(detail::stateKey(closeA) != detail::stateKey(closeB),
+    expect(lb::sim::detail::stateKey(closeA) != lb::sim::detail::stateKey(closeB),
            "state identity includes grounded state");
 
     const Result longTrack = check({Obj{"block", 3000, 0, 0}}, 0.f);
