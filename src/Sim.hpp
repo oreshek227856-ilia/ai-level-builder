@@ -245,16 +245,16 @@ struct State {
     float vy = 0.f;
     bool gr = true;
     float rate = 0.f;     // vertical speed while riding a slope (cells per frame), 0 on flat ground
-    int lastOrb = -1;
-    int lastPad = -1;
+    std::vector<std::uint64_t> usedOrbs;
+    std::vector<std::uint64_t> usedPads;
 };
 
 struct StateKey {
     int64_t y;
     int64_t vy;
     int64_t rate;
-    int lastOrb;
-    int lastPad;
+    std::vector<std::uint64_t> usedOrbs;
+    std::vector<std::uint64_t> usedPads;
     bool grounded;
 
     bool operator==(const StateKey&) const = default;
@@ -268,8 +268,8 @@ struct StateKeyHash {
         };
         combine(std::hash<int64_t>{}(s.vy));
         combine(std::hash<int64_t>{}(s.rate));
-        combine(std::hash<int>{}(s.lastOrb));
-        combine(std::hash<int>{}(s.lastPad));
+        for (auto v : s.usedOrbs) combine(std::hash<std::uint64_t>{}(v));
+        for (auto v : s.usedPads) combine(std::hash<std::uint64_t>{}(v));
         combine(std::hash<bool>{}(s.grounded));
         return h;
     }
@@ -282,8 +282,8 @@ inline StateKey stateKey(const State& s) {
         static_cast<int64_t>(std::lround(s.y * 10000.f)),
         static_cast<int64_t>(std::lround(s.vy * 10000.f)),
         static_cast<int64_t>(std::lround(s.rate * 10000.f)),
-        s.lastOrb,
-        s.lastPad,
+        s.usedOrbs,
+        s.usedPads,
         s.gr
     };
 }
@@ -554,14 +554,24 @@ inline Result check(
     };
     // ------------------------------------------------------------------------------------
 
-    // find an unused orb the cube overlaps right now (-1 if none)
-    auto orbHere = [&](float x0, float y, int lastOrb) -> int {
+    auto wasActivated = [](const std::vector<std::uint64_t>& bits, int index) {
+        return index >= 0 && static_cast<std::size_t>(index / 64) < bits.size() &&
+               (bits[static_cast<std::size_t>(index / 64)] & (std::uint64_t{1} << (index % 64))) != 0;
+    };
+    auto markActivated = [](std::vector<std::uint64_t>& bits, int index) {
+        if (index < 0) return;
+        const std::size_t word = static_cast<std::size_t>(index / 64);
+        if (word < bits.size()) bits[word] |= (std::uint64_t{1} << (index % 64));
+    };
+
+    // Default behavior is one activation per object, matching GD's default Multi Activate setting.
+    auto orbHere = [&](float x0, float y, const State& state) -> int {
         int bx = static_cast<int>(std::floor(x0));
         for (int cx = bx - 1; cx <= bx + 2; ++cx) {
             auto it = orbCol.find(cx);
             if (it == orbCol.end()) continue;
             for (int i : it->second) {
-                if (i == lastOrb) continue;
+                if (wasActivated(state.usedOrbs, i)) continue;
                 auto const& o = orbs[i];
                 if (std::fabs(o.x + 0.5f - (x0 + 0.5f)) < 0.8f && std::fabs(o.y + 0.5f - (y + 0.5f)) < 0.8f) return i;
             }
@@ -577,11 +587,11 @@ inline Result check(
         float rate = s.rate;
         const float frameSpeed = xs[f + 1] - xs[f];
 
-        int oi = press ? orbHere(x0, y, s.lastOrb) : -1;
+        int oi = press ? orbHere(x0, y, s) : -1;
         if (oi >= 0) {
             vy = kV0 * orbs[oi].power;
             gr = false;
-            s.lastOrb = oi;
+            markActivated(s.usedOrbs, oi);
         }
         {
             int bx = static_cast<int>(std::floor(x0));
@@ -589,12 +599,12 @@ inline Result check(
                 auto it = padCol.find(cx);
                 if (it == padCol.end()) continue;
                 for (int i : it->second) {
-                    if (i == s.lastPad) continue;
+                    if (wasActivated(s.usedPads, i)) continue;
                     auto const& p = pads[i];
                     if (std::fabs(p.x + 0.5f - (x0 + 0.5f)) < 0.6f && y < p.y + 0.5f && y + 1 > p.y) {
                         vy = kV0 * p.power;
                         gr = false;
-                        s.lastPad = i;
+                        markActivated(s.usedPads, i);
                     }
                 }
             }
@@ -718,6 +728,8 @@ inline Result check(
     };
 
     std::vector<State> cur(1), nxt;
+    cur.front().usedOrbs.resize((orbs.size() + 63) / 64);
+    cur.front().usedPads.resize((pads.size() + 63) / 64);
     std::size_t transitions = 0;
     for (int f = 0; f < frames; ++f) {
         nxt.clear();
