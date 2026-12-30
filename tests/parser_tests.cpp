@@ -60,6 +60,16 @@ int main() {
     expect(!hugeLine.ok() && errorText(hugeLine).find("line too long") != std::string::npos,
            "overlong input lines are rejected before tokenization");
 
+    std::string exactlyMaxLines;
+    for (std::size_t i = 0; i < kMaxLines; ++i) exactlyMaxLines += "# line\n";
+    const auto lineBoundary = parse(exactlyMaxLines);
+    expect(errorText(lineBoundary).find("too many lines") == std::string::npos,
+           "exactly the configured maximum number of lines is accepted");
+
+    const auto byteBoundary = parse(std::string(kMaxLineBytes, '#') + "\n");
+    expect(errorText(byteBoundary).find("line too long") == std::string::npos,
+           "a line exactly at the byte limit is accepted");
+
     std::string tooManyLines;
     for (std::size_t i = 0; i <= kMaxLines; ++i) tooManyLines += "# line\n";
     const auto lineLimit = parse(tooManyLines);
