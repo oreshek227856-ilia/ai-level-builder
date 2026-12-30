@@ -1,5 +1,5 @@
 #pragma once
-// Object ID catalog produced by the in-game "scan_ids" tool (IDs 1..2000, GD 2.2 object types).
+// Partial object ID catalog compiled from verified in-game scan data (GD 2.2 object types).
 #include <cstdlib>
 #include <string>
 #include <unordered_map>
@@ -77,7 +77,7 @@ inline const char* kindForType(int t) {
     }
 }
 
-// kind for an object ID, or nullptr if the ID does not exist.
+// kind for an object ID, or nullptr when the ID is not in this partial verified catalog.
 inline const char* kindOfId(int id) {
     static const std::unordered_map<int, const char*> m = [] {
         std::unordered_map<int, const char*> r;
