@@ -44,6 +44,7 @@ struct Result {
     std::string why;         // "spike" or "wall"
     std::string skipped;     // names of objects the simulator can't handle
     int approx = 0;          // objects whose collision or activation geometry is approximated
+    bool assumesDefaultOneShot = false; // current input does not carry each object's Multi Activate flag
 };
 
 constexpr float kSpeed = 311.58f / 30.f / 60.f;   // cells per frame
@@ -365,10 +366,12 @@ inline Result check(
             // geometry is measured. Unknown dimensions are also approximated.
             ++res.approx; // the simplified deadly envelope is approximate even with measured outer dimensions
         } else if (orbPower(o.name) > 0.f) {
+            res.assumesDefaultOneShot = true;
             ++res.approx; // orb activation window is represented by a simplified proximity test
             orbCol[o.x].push_back(static_cast<int>(orbs.size()));
             orbs.push_back({o.x, o.y, orbPower(o.name)});
         } else if (padPower(o.name) > 0.f) {
+            res.assumesDefaultOneShot = true;
             ++res.approx; // pad activation geometry is represented by a simplified overlap test
             padCol[o.x].push_back(static_cast<int>(pads.size()));
             pads.push_back({o.x, o.y, padPower(o.name)});
@@ -857,6 +860,8 @@ inline std::string playText(const V& objects) {
     }
     if (hasApprox)
         s += "Approximate collision/activation assumptions: " + std::to_string(exact.approx) + " object(s)\n";
+    if (exact.assumesDefaultOneShot)
+        s += "Orb/pad reuse: default one-use assumed; Multi Activate is not encoded by the current input.\n";
     return s;
 }
 
