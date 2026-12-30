@@ -16,9 +16,8 @@
 #include "Boxes.hpp"
 #include "Catalog.hpp"
 #include "Limits.hpp"
-#include "HitboxScanner.hpp"
-
 #ifndef LB_NO_GEODE
+#include "HitboxScanner.hpp"
 #include <Geode/Geode.hpp>
 #include <Geode/modify/LevelEditorLayer.hpp>
 #endif
