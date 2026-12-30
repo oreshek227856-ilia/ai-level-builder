@@ -28,7 +28,7 @@ int main() {
     expect(std::string(kindForType(45)) == "trigger", "EnterEffectObject objects are classified as triggers");
     expect(std::string(kindForType(46)) == "orb", "TeleportOrb objects are classified as orbs");
     expect(std::string(kindForType(47)) == "hazard", "AnimatedHazard objects are classified as hazards");
-    expect(detail::rawIdType("id918") == 47, "known animated-hazard ID resolves to its object type");
+    expect(lb::sim::detail::rawIdType("id918") == 47, "known animated-hazard ID resolves to its object type");
     expect(kindOfId(918) && std::string(kindOfId(918)) == "hazard",
            "known animated-hazard ID is accepted as a hazard");
 
