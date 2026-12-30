@@ -11,9 +11,11 @@
 
 #include "Limits.hpp"
 
+#include <algorithm>
 #include <iomanip>
 #include <sstream>
 #include <string>
+#include <vector>
 
 namespace lb::hitboxscan {
 
@@ -64,6 +66,7 @@ inline std::string scanNames() {
     }
 
     for (int id = kFirstObjectID; id <= kLastObjectID; ++id) {
+        if (!onlyIds.empty() && std::find(onlyIds.begin(), onlyIds.end(), id) == onlyIds.end()) continue;
         const char* frame = toolbox->intKeyToFrame(id);
         if (!frame || !*frame) continue;
 
@@ -80,7 +83,7 @@ inline std::string scanNames() {
     return result;
 }
 
-inline std::string scanBoxes() {
+inline std::string scanBoxes(const std::vector<int>& onlyIds = {}) {
     std::ostringstream out;
     auto* toolbox = ObjectToolbox::sharedState();
 
