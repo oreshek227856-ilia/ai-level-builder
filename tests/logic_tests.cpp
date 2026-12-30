@@ -75,12 +75,12 @@ int main() {
     const Result standardSpike = check({Obj{"spike", 5, 0, 0}}, 0.f);
     expect(standardSpike.approx > 0, "standard spike collision envelope is marked approximate");
 
-    expect(detail::isSawObject("saw_88"),
+    expect(lb::sim::detail::isSawObject("saw_88"),
            "named saw identity is retained even when its dimensions are not square");
-    expect(detail::isSawObject("id88"),
+    expect(lb::sim::detail::isSawObject("id88"),
            "raw saw ID identity is retained even when its dimensions are not square");
     bool sawKnown = false;
-    const auto saw88 = detail::hazardRect(88, 0, 0, 0, &sawKnown, true);
+    const auto saw88 = lb::sim::detail::hazardRect(88, 0, 0, 0, &sawKnown, true);
     expect(sawKnown && (saw88.x1 - saw88.x0) > 1.0f,
            "the elongated saw uses the saw-sized hazard envelope, not the narrow spike envelope");
 
