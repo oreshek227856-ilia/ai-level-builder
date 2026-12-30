@@ -99,6 +99,11 @@ inline const char* kindOfId(int id) {
         }
         return r;
     }();
+    // Speed portals are classified by GD's internal Modifier enum (type 20),
+    // but they are semantically portals for parsing and simulation.
+    if (id == 200 || id == 201 || id == 202 || id == 203 || id == 1334) {
+        return "portal";
+    }
     auto it = m.find(id);
     return it == m.end() ? nullptr : it->second;
 }
