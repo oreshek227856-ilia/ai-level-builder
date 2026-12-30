@@ -71,8 +71,7 @@ inline std::string scanBoxes() {
         return {};
     }
 
-    out
-        << "object_id,frame_name,object_type,"
+    // object_type is the raw field on a temporary GameObject; it is not a complete\n    // semantic ID classification. Use Catalog.hpp for verified classifications.\n    out\n        << "object_id,frame_name,object_type,"
         << "base_width,base_height,object_radius,"
         << "custom_offset_x,custom_offset_y,"
         << "calculated_box_offset_x,calculated_box_offset_y,"
