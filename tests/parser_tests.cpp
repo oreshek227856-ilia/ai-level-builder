@@ -16,6 +16,15 @@ void expect(bool condition, const char* message) {
 int main() {
     using namespace lb;
 
+    // Every built-in name must agree with the independently maintained verified ID catalog.
+    for (const auto& definition : objectTable()) {
+        const char* catalogKind = kindOfId(definition.id);
+        expect(catalogKind != nullptr,
+               "every named object ID exists in the verified catalog");
+        expect(catalogKind && std::string(catalogKind) == definition.kind,
+               "named object kind agrees with the verified catalog");
+    }
+
     const auto basic = parse("block 2 0\nspike 3 1\n");
     expect(basic.ok(), "basic named objects parse");
     expect(basic.objects.size() == 2, "basic parse returns both objects");
