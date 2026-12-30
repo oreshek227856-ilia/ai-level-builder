@@ -169,7 +169,16 @@ inline float speedUnits(const std::string& n) {
     if (n == "speed_fast") return 387.42f;
     if (n == "speed_faster") return 468.0f;
     if (n == "speed_fastest") return 576.0f;
-    return 0.f;
+
+    // Raw IDs are accepted by the parser too; preserve the same behavior as named portals.
+    switch (idOfName(n)) {
+        case 200: return 251.16f;
+        case 201: return 311.58f;
+        case 202: return 387.42f;
+        case 203: return 468.0f;
+        case 1334: return 576.0f;
+        default: return 0.f;
+    }
 }
 // Orbs: multiple of the normal jump speed (reference: GD Docs "Orbs and Pads", cube column).
 inline float orbPower(const std::string& n) {
