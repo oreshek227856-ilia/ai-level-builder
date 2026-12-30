@@ -9,7 +9,7 @@ namespace lb {
 constexpr int kMaxX = 3000;
 constexpr int kMaxY = 45;
 
-// Highest object ID in the Geometry Dash 2.2 object set.
+// Highest object ID in the Geometry Dash 2.2 object set; shared by the scanner and raw-ID parser.
 constexpr int kLastObjectID = 4539;
 
 // Maximum number of objects in one placement operation.
