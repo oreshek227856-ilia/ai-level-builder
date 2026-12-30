@@ -76,6 +76,10 @@ int main() {
     expect(standardSpike.approx > 0, "standard spike collision envelope is marked approximate");
 
     const Result speedPortal = check({Obj{"speed_fast", 5, 0, 0}}, 0.f);
+    const Result rawSpeedPortal = check({Obj{"id202", 5, 0, 0}}, 0.f);
+    expect(rawSpeedPortal.workLimited == false &&
+           rawSpeedPortal.approx > 0,
+           "raw speed portal ID is recognized and handled as an approximate speed portal");
     expect(speedPortal.approx > 0,
            "speed portal x-only activation is explicitly marked approximate");
 
