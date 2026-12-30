@@ -55,6 +55,11 @@ int main() {
     expect(animatedHazard.skipped.empty(), "animated hazard is modeled instead of silently skipped");
     expect(animatedHazard.approx > 0, "animated hazard is explicitly marked approximate");
 
+    struct SummaryObject { std::string name; int gx; int gy; int rot; };
+    const std::string rawOrbSummary = shortSummary(std::vector<SummaryObject>{{"id36", 1, 0, 0}});
+    expect(rawOrbSummary.find("orbs 1") != std::string::npos,
+           "raw catalog orb IDs are counted as orbs in the popup summary");
+
     const Result unknownPortal = check({Obj{"gravity_flip", 5, 0, 0}}, 0.f);
     expect(!unknownPortal.skipped.empty(), "unsupported gameplay portals are reported as skipped");
 
