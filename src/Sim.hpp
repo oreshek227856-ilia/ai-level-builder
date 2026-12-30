@@ -40,7 +40,7 @@ struct Result {
     float failX = 0.f;       // cell where every attempt died
     std::string why;         // "spike" or "wall"
     std::string skipped;     // names of objects the simulator can't handle
-    int approx = 0;          // objects handled only approximately (raw ids)
+    int approx = 0;          // objects whose collision or activation geometry is approximated
 };
 
 constexpr float kSpeed = 311.58f / 30.f / 60.f;   // cells per frame
@@ -279,11 +279,13 @@ inline Result check(const std::vector<Obj>& objs, float margin) {
             addRect(spikeRects, spikeCol, hazardRect(idOfName(o.name), rotFor(o), o.x, o.y, &kn));
             // Animated hazards use a generic hazard envelope until their exact collision
             // geometry is measured. Unknown dimensions are also approximated.
-            if (!kn || rt == 47) ++res.approx;
+            ++res.approx; // the simplified deadly envelope is approximate even with measured outer dimensions
         } else if (orbPower(o.name) > 0.f) {
+            ++res.approx; // orb activation window is represented by a simplified proximity test
             orbCol[o.x].push_back(static_cast<int>(orbs.size()));
             orbs.push_back({o.x, o.y, orbPower(o.name)});
         } else if (padPower(o.name) > 0.f) {
+            ++res.approx; // pad activation geometry is represented by a simplified overlap test
             padCol[o.x].push_back(static_cast<int>(pads.size()));
             pads.push_back({o.x, o.y, padPower(o.name)});
         } else if (speedUnits(o.name) > 0.f) {
@@ -711,37 +713,43 @@ inline std::string playText(const V& objects) {
     if (objs.empty()) return "";
 
     Result exact = check(objs, 0.f);
-    bool partial = !exact.skipped.empty();
+    const bool hasSkipped = !exact.skipped.empty();
+    const bool hasApprox = exact.approx > 0;
+    const bool partial = hasSkipped || hasApprox;
     std::string s;
+
     if (!exact.ok) {
         if (partial || exact.incomplete) {
             s = "Playability: NOT verified (no modeled path survived near cell " +
                 std::to_string(static_cast<int>(exact.failX)) + " (" + exact.why + ")";
             if (exact.incomplete) s += "; search state limit reached";
-            if (partial) s += "; some objects were not simulated";
-            s += ")\n";
+            if (hasSkipped) s += "; some objects were not simulated";
+            if (hasApprox) s += "; collision/activation geometry uses approximations";
+            s += ")\\n";
         } else {
-            s = "Playability: NOT passable near cell " +
+            s = "Playability: no path found in this model near cell " +
                 std::to_string(static_cast<int>(exact.failX)) +
-                " (" + exact.why + ")\n";
+                " (" + exact.why + ")\\n";
         }
     } else {
         Result safe = check(objs, 0.25f);
         std::string base = safe.ok
-            ? "passable, comfortable timing"
+            ? "a path was found with the extra safety margin"
             : safe.incomplete
-                ? "passable, timing margin not verified (search state limit reached)"
-                : "passable, but VERY tight timing";
-        s = partial ? "Playability: checked only partly (" + base + " for cube parts)\n"
-                    : "Playability: " + base + "\n";
+                ? "the extra safety margin could not be verified (search state limit reached)"
+                : "no path was found with the extra safety margin";
+        s = partial
+            ? "Playability: a path was found in a partial/approximate model (" + base + ")\\n"
+            : "Playability: " + base + " in this model\\n";
     }
-    if (partial) {
+
+    if (hasSkipped) {
         std::string sk = exact.skipped;
         if (sk.size() > 60) sk = sk.substr(0, 57) + "...";
-        s += "Not taken into account: " + sk + "\n";
+        s += "Not taken into account: " + sk + "\\n";
     }
-    if (exact.approx > 0)
-        s += "Approximate collision assumptions: " + std::to_string(exact.approx) + " object(s)\n";
+    if (hasApprox)
+        s += "Approximate collision/activation assumptions: " + std::to_string(exact.approx) + " object(s)\\n";
     return s;
 }
 
