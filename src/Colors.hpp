@@ -259,6 +259,12 @@ inline int triggerId(int channel) {
     return 899;
 }
 
+// A pending color command must only be consumed by its own generated trigger.
+// Other objects may legitimately share the same grid cell.
+inline bool matchesTrigger(int objectId, const Params& params) {
+    return objectId == triggerId(params.channel);
+}
+
 inline bool isCommand(const std::string& name, int* channel) {
     if (name == "color" || name == "colour") {
         *channel = 0;
@@ -551,6 +557,7 @@ class $modify(LBColorsEditorLayer, LevelEditorLayer) {
         auto it = pending.find({gx, gy});
 
         if (it == pending.end()) return object;
+        if (!lb::colors::detail::matchesTrigger(id, it->second)) return object;
 
         auto* effect =
             geode::cast::typeinfo_cast<EffectGameObject*>(object);
