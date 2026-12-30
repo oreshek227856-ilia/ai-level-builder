@@ -7,6 +7,7 @@
 // Runtime output must still be collected and checked in the user's installed GD version.
 
 #include <Geode/Geode.hpp>
+#include <Geode/cocos/cocoa/CCAutoreleasePool.h>
 
 #include <iomanip>
 #include <sstream>
