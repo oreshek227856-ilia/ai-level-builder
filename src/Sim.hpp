@@ -725,11 +725,11 @@ inline std::string playText(const V& objects) {
             if (exact.incomplete) s += "; search state limit reached";
             if (hasSkipped) s += "; some objects were not simulated";
             if (hasApprox) s += "; collision/activation geometry uses approximations";
-            s += ")\\n";
+            s += ")\n";
         } else {
             s = "Playability: no path found in this model near cell " +
                 std::to_string(static_cast<int>(exact.failX)) +
-                " (" + exact.why + ")\\n";
+                " (" + exact.why + ")\n";
         }
     } else {
         Result safe = check(objs, 0.25f);
@@ -739,17 +739,17 @@ inline std::string playText(const V& objects) {
                 ? "the extra safety margin could not be verified (search state limit reached)"
                 : "no path was found with the extra safety margin";
         s = partial
-            ? "Playability: a path was found in a partial/approximate model (" + base + ")\\n"
-            : "Playability: " + base + " in this model\\n";
+            ? "Playability: a path was found in a partial/approximate model (" + base + ")\n"
+            : "Playability: " + base + " in this model\n";
     }
 
     if (hasSkipped) {
         std::string sk = exact.skipped;
         if (sk.size() > 60) sk = sk.substr(0, 57) + "...";
-        s += "Not taken into account: " + sk + "\\n";
+        s += "Not taken into account: " + sk + "\n";
     }
     if (hasApprox)
-        s += "Approximate collision/activation assumptions: " + std::to_string(exact.approx) + " object(s)\\n";
+        s += "Approximate collision/activation assumptions: " + std::to_string(exact.approx) + " object(s)\n";
     return s;
 }
 
