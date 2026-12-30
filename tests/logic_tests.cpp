@@ -35,6 +35,12 @@ int main() {
     const Result empty = check({}, 0.f);
     expect(empty.ok, "empty modeled section is passable");
 
+    const Result longTrack = check({Obj{"block", 3000, 0, 0}}, 0.f);
+    expect(longTrack.exploredTransitions <= kMaxTransitionsPerCheck,
+           "long simulator searches never exceed the configured transition budget");
+    expect(!longTrack.workLimited || (!longTrack.ok && longTrack.incomplete),
+           "a search stopped by the CPU budget is reported as inconclusive");
+
     const Result singleBlock = check({Obj{"block", 0, 0, 0}}, 0.f);
     expect(singleBlock.ok, "a single ground block can be crossed by a jump");
 
