@@ -76,6 +76,8 @@ inline bool isDecor(const std::string& n) { return n.rfind("deco_", 0) == 0; }
 inline bool isSlab(const std::string& n) { return n.rfind("slab_", 0) == 0; }
 inline bool isSaw(const std::string& n) { return n.rfind("saw_", 0) == 0; }
 
+inline int idOfName(const std::string& n);
+
 // Exact raw IDs corresponding to the named saw families supported by the parser.
 inline bool isSawObject(const std::string& n) {
     if (isSaw(n)) return true;
