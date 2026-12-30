@@ -35,6 +35,22 @@ int main() {
                "hex color and numeric channel are decoded");
     }
 
+    const std::string specialChannels = rewrite(
+        "p1_color red 4\np2_color blue 5\nlbg_color white 6\n"
+        "mg_color orange 8\nmg2_color purple 9\n"
+    );
+    expect(specialChannels.find("id899 4 44") != std::string::npos &&
+           specialChannels.find("id899 5 44") != std::string::npos &&
+           specialChannels.find("id899 6 44") != std::string::npos &&
+           specialChannels.find("id899 8 44") != std::string::npos &&
+           specialChannels.find("id899 9 44") != std::string::npos,
+           "special and extended color channels use the generic color trigger");
+    expect(pending().at({4, 44}).channel == 1005 &&
+           pending().at({5, 44}).channel == 1006 &&
+           pending().at({6, 44}).channel == 1007 &&
+           pending().at({8, 44}).channel == 1013 &&
+           pending().at({9, 44}).channel == 1014,
+           "special player and extended channel IDs are retained exactly");
     const std::string ground = rewrite("ground_color 1 2 3 12 1.5 0.5 blend\n");
     expect(ground.find("id30 12 44") != std::string::npos,
            "ground color command uses the ground trigger");
