@@ -262,7 +262,7 @@ inline Result check(const std::vector<Obj>& objs, float margin) {
                 int sid = idOfName(o.name);
                 float w = 30.f, h = 30.f;
                 if (sid <= 0 || !boxes::dims(sid, &w, &h)) { w = 30.f; h = 30.f; }
-                if (sid != 289 && sid > 0 && !(w == 30.f && h == 30.f)) ++res.approx;   // other shapes: geometry assumed
+                if (sid != 289) ++res.approx;   // all other slope IDs use an assumed triangle, even when their box is 30x30
                 float dx = 0.f, dy = 0.f;
                 boxes::alignShift(w, h, o.rot, &dx, &dy);
                 float ww = (o.rot == 90 || o.rot == 270) ? h : w;
