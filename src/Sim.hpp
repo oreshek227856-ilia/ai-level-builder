@@ -288,6 +288,17 @@ inline StateKey stateKey(const State& s) {
     };
 }
 
+inline bool wasActivated(const std::vector<std::uint64_t>& bits, int index) {
+    return index >= 0 && static_cast<std::size_t>(index / 64) < bits.size() &&
+           (bits[static_cast<std::size_t>(index / 64)] & (std::uint64_t{1} << (index % 64))) != 0;
+}
+
+inline void markActivated(std::vector<std::uint64_t>& bits, int index) {
+    if (index < 0) return;
+    const std::size_t word = static_cast<std::size_t>(index / 64);
+    if (word < bits.size()) bits[word] |= (std::uint64_t{1} << (index % 64));
+}
+
 } // namespace detail
 
 // margin: how much bigger spikes are (0 = exact model, 0.25 = needs a comfortable timing window).
@@ -553,16 +564,6 @@ inline Result check(
         return h;
     };
     // ------------------------------------------------------------------------------------
-
-    auto wasActivated = [](const std::vector<std::uint64_t>& bits, int index) {
-        return index >= 0 && static_cast<std::size_t>(index / 64) < bits.size() &&
-               (bits[static_cast<std::size_t>(index / 64)] & (std::uint64_t{1} << (index % 64))) != 0;
-    };
-    auto markActivated = [](std::vector<std::uint64_t>& bits, int index) {
-        if (index < 0) return;
-        const std::size_t word = static_cast<std::size_t>(index / 64);
-        if (word < bits.size()) bits[word] |= (std::uint64_t{1} << (index % 64));
-    };
 
     // Default behavior is one activation per object, matching GD's default Multi Activate setting.
     auto orbHere = [&](float x0, float y, const State& state) -> int {
