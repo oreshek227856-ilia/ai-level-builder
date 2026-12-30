@@ -185,14 +185,28 @@ inline float orbPower(const std::string& n) {
     if (n == "yellow_orb") return 1.0f;
     if (n == "pink_orb") return 0.72f;
     if (n == "red_orb") return 1.38f;
-    return 0.f;
+
+    // Raw IDs for the same three modeled jump-orb families.
+    switch (idOfName(n)) {
+        case 36: return 1.0f;   // yellow orb
+        case 141: return 0.72f; // pink orb
+        case 1333: return 1.38f;// red orb
+        default: return 0.f;    // gravity, dash and other special orbs need separate physics
+    }
 }
 // Pads set the speed directly: yellow 16, pink 10.4, red 20 (jump = 11.18) -> multiples of a jump.
 inline float padPower(const std::string& n) {
     if (n == "yellow_pad") return 16.0f / 11.180032f;
     if (n == "pink_pad") return 10.4f / 11.180032f;
     if (n == "red_pad") return 20.0f / 11.180032f;
-    return 0.f;
+
+    // Raw IDs for the same three modeled jump-pad families.
+    switch (idOfName(n)) {
+        case 35: return 16.0f / 11.180032f;   // yellow pad
+        case 140: return 10.4f / 11.180032f;  // pink pad
+        case 1332: return 20.0f / 11.180032f; // red pad
+        default: return 0.f; // blue/gravity and special pads are not modeled
+    }
 }
 
 inline long long key(int x, int y) {
