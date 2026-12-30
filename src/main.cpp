@@ -88,12 +88,15 @@ class $modify(LBEditorUI, EditorUI) {
         );
 
         if (scanCommand == "scan_boxes" ||
+            scanCommand == "scan_orb_boxes" ||
             scanCommand == "scan_names") {
 
             const std::string csv =
-                scanCommand == "scan_boxes"
-                    ? lb::scanBoxes()
-                    : lb::scanNames();
+                scanCommand == "scan_names"
+                    ? lb::scanNames()
+                    : scanCommand == "scan_orb_boxes"
+                        ? lb::scanBoxes({35, 36, 67, 84, 140, 141, 1332, 1333})
+                        : lb::scanBoxes();
 
             lb::colors::clearTransient();
 
