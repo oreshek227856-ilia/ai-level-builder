@@ -740,7 +740,7 @@ inline Result check(
         for (auto const& st : cur) {
             for (int p = 0; p < 2; ++p) {
                 bool press = p == 1;
-                if (press && !st.gr && orbHere(xs[f], st.y, st.lastOrb) < 0) continue;
+                if (press && !st.gr && orbHere(xs[f], st.y, st) < 0) continue;
 
                 if (transitions >= transitionBudget) {
                     res.incomplete = true;
