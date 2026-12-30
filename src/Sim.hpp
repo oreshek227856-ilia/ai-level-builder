@@ -211,15 +211,43 @@ struct State {
     int lastPad = -1;
 };
 
-inline uint64_t stateKey(const State& s) {
-    uint64_t a = static_cast<uint64_t>(static_cast<int64_t>(std::lround(s.y * 1000.f)) + 100000);
-    uint64_t b = static_cast<uint64_t>(static_cast<int64_t>(std::lround(s.vy * 1000.f)) + 100000);
-    uint64_t c = static_cast<uint64_t>(static_cast<int64_t>(std::lround(s.rate * 1000.f)) + 100000);
-    uint64_t h = a * 1000003ULL ^ (b * 998244353ULL) ^ (c * 0x2545F4914F6CDD1DULL);
-    h ^= (s.gr ? 0x9e3779b97f4a7c15ULL : 0ULL);
-    h ^= static_cast<uint64_t>(s.lastOrb + 2) * 0x100000001b3ULL;
-    h ^= static_cast<uint64_t>(s.lastPad + 2) * 0xc2b2ae3d27d4eb4fULL;
-    return h;
+struct StateKey {
+    int64_t y;
+    int64_t vy;
+    int64_t rate;
+    int lastOrb;
+    int lastPad;
+    bool grounded;
+
+    bool operator==(const StateKey&) const = default;
+};
+
+struct StateKeyHash {
+    std::size_t operator()(const StateKey& s) const noexcept {
+        std::size_t h = std::hash<int64_t>{}(s.y);
+        auto combine = [&h](std::size_t value) {
+            h ^= value + static_cast<std::size_t>(0x9e3779b9U) + (h << 6) + (h >> 2);
+        };
+        combine(std::hash<int64_t>{}(s.vy));
+        combine(std::hash<int64_t>{}(s.rate));
+        combine(std::hash<int>{}(s.lastOrb));
+        combine(std::hash<int>{}(s.lastPad));
+        combine(std::hash<bool>{}(s.grounded));
+        return h;
+    }
+};
+
+// States are rounded to 1e-4 after each simulation step. Keep that full precision
+// in the key; equality is checked on every field, not inferred from the hash value.
+inline StateKey stateKey(const State& s) {
+    return {
+        static_cast<int64_t>(std::lround(s.y * 10000.f)),
+        static_cast<int64_t>(std::lround(s.vy * 10000.f)),
+        static_cast<int64_t>(std::lround(s.rate * 10000.f)),
+        s.lastOrb,
+        s.lastPad,
+        s.gr
+    };
 }
 
 } // namespace detail
@@ -655,7 +683,7 @@ inline Result check(
     std::size_t transitions = 0;
     for (int f = 0; f < frames; ++f) {
         nxt.clear();
-        std::unordered_set<uint64_t> seen;
+        std::unordered_set<StateKey, StateKeyHash> seen;
         const char* lastWhy = "spike";
         bool stateLimitReached = false;
         for (auto const& st : cur) {
