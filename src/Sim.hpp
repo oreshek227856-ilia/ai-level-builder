@@ -122,11 +122,7 @@ inline Rect hazardRect(int id, int rot, int gx, int gy, bool* known) {
     if (known) *known = k;
     float dx = 0.f, dy = 0.f;
     boxes::alignShift(w, h, rot, &dx, &dy);
-    // Identify saws by verified object IDs, not by their measured bounding-box shape.
-    // Several large saws (88/1705) have tall outer bounds, while some spike hazards
-    // (for example 1708 and 1711) are nearly square.
-    const bool saw = id == 88 || id == 89 || id == 98 ||
-                     (id >= 1705 && id <= 1707);
+    bool saw = w >= 38.f && std::fabs(w - h) <= 4.f;
     float fw = saw ? 0.75f : 0.2f, fh = saw ? 0.75f : 0.4f;
     float lw = w * fw, lh = h * fh;
     float ww = (rot == 90 || rot == 270) ? lh : lw;
