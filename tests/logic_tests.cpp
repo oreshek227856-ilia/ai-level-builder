@@ -42,6 +42,9 @@ int main() {
     const Result wall = check(tallWall, 0.f);
     expect(!wall.ok, "a full-height wall blocks the modeled path");
 
+    const Result otherSlope = check({Obj{"id291", 5, 0, 0}}, 0.f);
+    expect(otherSlope.approx > 0, "non-reference slope geometry is explicitly marked approximate");
+
     const Result animatedHazard = check({Obj{"id918", 5, 0, 0}}, 0.f);
     expect(animatedHazard.skipped.empty(), "animated hazard is modeled instead of silently skipped");
     expect(animatedHazard.approx > 0, "animated hazard is explicitly marked approximate");
