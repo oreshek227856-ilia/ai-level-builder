@@ -225,7 +225,11 @@ inline uint64_t stateKey(const State& s) {
 } // namespace detail
 
 // margin: how much bigger spikes are (0 = exact model, 0.25 = needs a comfortable timing window).
-inline Result check(const std::vector<Obj>& objs, float margin) {
+inline Result check(
+    const std::vector<Obj>& objs,
+    float margin,
+    std::size_t transitionBudget = kMaxTransitionsPerCheck
+) {
     using namespace detail;
     Result res;
 
@@ -659,7 +663,7 @@ inline Result check(const std::vector<Obj>& objs, float margin) {
                 bool press = p == 1;
                 if (press && !st.gr && orbHere(xs[f], st.y, st.lastOrb) < 0) continue;
 
-                if (transitions >= kMaxTransitionsPerCheck) {
+                if (transitions >= transitionBudget) {
                     res.incomplete = true;
                     res.workLimited = true;
                     res.failX = xs[f] + 0.5f;
