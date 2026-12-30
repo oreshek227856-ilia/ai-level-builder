@@ -292,6 +292,7 @@ inline Result check(const std::vector<Obj>& objs, float margin) {
             padCol[o.x].push_back(static_cast<int>(pads.size()));
             pads.push_back({o.x, o.y, padPower(o.name)});
         } else if (speedUnits(o.name) > 0.f) {
+            ++res.approx; // portal activation is simplified to an x-coordinate crossing
             speedPts.push_back({o.x, speedUnits(o.name) / 30.f / 60.f});
         } else if (isColorTrigger(o.name) || isDecor(o.name) || rt == 7) {
             // no effect on the cube
