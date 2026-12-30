@@ -119,9 +119,16 @@ inline std::string scanBoxes() {
             continue;
         }
 
+        // GameObject::getRealPosition() reads m_positionX/m_positionY.
+        // setPosition() updates the Cocos node position but does not update those
+        // stored coordinates, so set both representations before reading the rect.
+        object->m_positionX = kProbeX;
+        object->m_positionY = kProbeY;
+        object->setPosition(cocos2d::CCPoint(kProbeX, kProbeY));
+        object->setObjectRectDirty(true);
+
         // Normalize the temporary probe so the collected rectangle is a baseline
         // measurement, not a result of a pre-existing transform.
-        object->setPosition(cocos2d::CCPoint(kProbeX, kProbeY));
         object->setRotation(0.f);
         object->setScaleX(1.f);
         object->setScaleY(1.f);
