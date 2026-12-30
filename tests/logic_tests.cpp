@@ -42,9 +42,13 @@ int main() {
     expect(lb::sim::detail::stateKey(closeA) != lb::sim::detail::stateKey(closeB),
            "state identity preserves the simulator's 1e-4 position precision");
     closeB = closeA;
-    closeB.lastOrb = 0;
+    closeB.usedOrbs = {1};
     expect(lb::sim::detail::stateKey(closeA) != lb::sim::detail::stateKey(closeB),
            "state identity includes orb activation history");
+    closeB = closeA;
+    closeB.usedPads = {1};
+    expect(lb::sim::detail::stateKey(closeA) != lb::sim::detail::stateKey(closeB),
+           "state identity includes pad activation history");
     closeB = closeA;
     closeB.gr = false;
     expect(lb::sim::detail::stateKey(closeA) != lb::sim::detail::stateKey(closeB),
@@ -91,6 +95,17 @@ int main() {
            "raw speed portal ID is recognized and handled as an approximate speed portal");
     expect(speedPortal.approx > 0,
            "speed portal x-only activation is explicitly marked approximate");
+
+    std::vector<std::uint64_t> activationBits(2, 0);
+    expect(!lb::sim::detail::wasActivated(activationBits, 65),
+           "an orb or pad starts unused in the per-path activation set");
+    lb::sim::detail::markActivated(activationBits, 65);
+    expect(lb::sim::detail::wasActivated(activationBits, 65) &&
+           !lb::sim::detail::wasActivated(activationBits, 64),
+           "activation history marks only the selected object across bitset words");
+    lb::sim::detail::markActivated(activationBits, -1);
+    expect(lb::sim::detail::wasActivated(activationBits, 65),
+           "invalid activation indices do not corrupt activation history");
 
     const Result orb = check({Obj{"yellow_orb", 5, 0, 0}}, 0.f);
     expect(orb.approx > 0, "orb activation window is marked approximate");
