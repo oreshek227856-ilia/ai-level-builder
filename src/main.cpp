@@ -272,7 +272,7 @@ inline ParseResult parse(const std::string& text) {
                 if (!rk) {
                     r.errors.push_back({
                         ln,
-                        "id " + std::to_string(rawId) + " does not exist"
+                        "id " + std::to_string(rawId) + " is not in the verified catalog (object type unknown)"
                     });
                     continue;
                 }
@@ -475,6 +475,16 @@ inline std::string summarize(ParseResult const& r) {
     return s;
 }
 
+inline std::string warningText(ParseResult const& r) {
+    if (r.warnings.empty()) return "";
+
+    std::string s = "Warnings:\n";
+    const std::size_t shown = std::min<std::size_t>(r.warnings.size(), 4);
+    for (std::size_t i = 0; i < shown; ++i) s += r.warnings[i] + "\n";
+    if (r.warnings.size() > shown) s += "... and " + std::to_string(r.warnings.size() - shown) + " more warning(s)\n";
+    return s;
+}
+
 inline std::string errorText(ParseResult const& r) {
     std::string s;
 
@@ -646,6 +656,7 @@ class $modify(LBEditorUI, EditorUI) {
             "AI Level Builder",
             lb::sim::playText(result.objects) +
                 lb::sim::shortSummary(result.objects) +
+                lb::warningText(result) +
                 "\nPlace these objects in the editor?",
             "Cancel",
             "Place",
