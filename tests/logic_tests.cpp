@@ -96,6 +96,10 @@ int main() {
     expect(rawRedOrb.skipped.empty() && rawRedOrb.approx > 0,
            "raw red-orb ID uses the same approximate model as its named form");
 
+    const Result unsupportedBlueOrb = check({Obj{"id84", 5, 0, 0}}, 0.f);
+    expect(unsupportedBlueOrb.skipped.find("id84") != std::string::npos,
+           "unsupported gravity orb is explicitly reported instead of treated as a jump orb");
+
     const Result rawYellowPad = check({Obj{"id35", 5, 0, 0}}, 0.f);
     expect(rawYellowPad.skipped.empty() && rawYellowPad.approx > 0,
            "raw yellow-pad ID uses the same approximate model as its named form");
@@ -105,6 +109,10 @@ int main() {
     const Result rawRedPad = check({Obj{"id1332", 5, 0, 0}}, 0.f);
     expect(rawRedPad.skipped.empty() && rawRedPad.approx > 0,
            "raw red-pad ID uses the same approximate model as its named form");
+
+    const Result unsupportedBluePad = check({Obj{"id67", 5, 0, 0}}, 0.f);
+    expect(unsupportedBluePad.skipped.find("id67") != std::string::npos,
+           "unsupported gravity pad is explicitly reported instead of treated as a jump pad");
 
     const Result animatedHazard = check({Obj{"id918", 5, 0, 0}}, 0.f);
     expect(animatedHazard.skipped.empty(), "animated hazard is modeled instead of silently skipped");
