@@ -75,6 +75,25 @@ int main() {
     const Result standardSpike = check({Obj{"spike", 5, 0, 0}}, 0.f);
     expect(standardSpike.approx > 0, "standard spike collision envelope is marked approximate");
 
+    bool knownSaw = false;
+    const auto largeLegacySaw = lb::sim::detail::hazardRect(88, 0, 0, 0, &knownSaw);
+    expect(knownSaw, "legacy large saw dimensions are known");
+    expect(std::fabs((largeLegacySaw.x1 - largeLegacySaw.x0) - (42.5f * 0.75f / 30.f)) < 1e-5f,
+           "legacy large saw uses the saw collision envelope despite its tall bounds");
+
+    const auto largeModernSaw = lb::sim::detail::hazardRect(1705, 0, 0, 0, &knownSaw);
+    expect(knownSaw, "modern large saw dimensions are known");
+    expect(std::fabs((largeModernSaw.x1 - largeModernSaw.x0) - (42.5f * 0.75f / 30.f)) < 1e-5f,
+           "modern large saw uses the saw collision envelope despite its tall bounds");
+
+    const auto largeSpikeBlade = lb::sim::detail::hazardRect(1708, 0, 0, 0, &knownSaw);
+    expect(std::fabs((largeSpikeBlade.x1 - largeSpikeBlade.x0) - (43.f * 0.2f / 30.f)) < 1e-5f,
+           "nearly square spike blade is not misclassified as a saw");
+
+    const auto thornHazard = lb::sim::detail::hazardRect(1711, 0, 0, 0, &knownSaw);
+    expect(std::fabs((thornHazard.x1 - thornHazard.x0) - (47.5f * 0.2f / 30.f)) < 1e-5f,
+           "nearly square thorn hazard is not misclassified as a saw");
+
     const Result speedPortal = check({Obj{"speed_fast", 5, 0, 0}}, 0.f);
     expect(speedPortal.approx > 0,
            "speed portal x-only activation is explicitly marked approximate");
