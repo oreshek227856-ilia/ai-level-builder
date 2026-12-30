@@ -38,6 +38,7 @@ struct Result {
     // True when the state-search cap discarded possible paths; a failed result is then inconclusive.
     bool incomplete = false;
     bool workLimited = false; // total transition budget reached before the search was complete
+    std::size_t exploredTransitions = 0; // diagnostic counter, never exceeds the configured budget
     float failX = 0.f;       // cell where every attempt died
     std::string why;         // "spike" or "wall"
     std::string skipped;     // names of objects the simulator can't handle
@@ -665,6 +666,7 @@ inline Result check(const std::vector<Obj>& objs, float margin) {
                     return res;
                 }
                 ++transitions;
+                res.exploredTransitions = transitions;
 
                 State ns = st;
                 const char* why = "spike";
