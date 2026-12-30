@@ -655,32 +655,75 @@ class $modify(LBEditorUI, EditorUI) {
                     return;
                 }
 
+                if (!layer || !layer->m_editorUI ||
+                    layer->m_playbackMode != PlaybackMode::Not) {
+                    lb::colors::clearTransient();
+                    FLAlertLayer::create(
+                        "AI Level Builder",
+                        "The editor is no longer ready for placement. Stop playtesting and reopen the editor, then try again. Nothing was placed.",
+                        "OK"
+                    )->show();
+                    return;
+                }
+
+                // Keep every object created during this operation in one array.
+                // The Colors hook also records nested helper objects created by addSpecial.
+                auto created = CCArray::create();
                 int placed = 0;
 
-                for (auto const& o : objects) {
-                    CCPoint pos = {
-                        lb::cellToX(o.gx),
-                        lb::cellToY(o.gy)
-                    };
+                {
+                    lb::colors::ScopedObjectBatch batch(created);
 
-                    auto obj = layer->createObject(o.id, pos, false);
+                    for (auto const& o : objects) {
+                        CCPoint pos = {
+                            lb::cellToX(o.gx),
+                            lb::cellToY(o.gy)
+                        };
 
-                    if (!obj) continue;
+                        // noUndo=true prevents one undo record per object. The batch
+                        // gets a single UndoCommand::Paste entry below.
+                        auto obj = layer->createObject(o.id, pos, true);
 
-                    if (o.rot != 0) {
-                        obj->setRotation(static_cast<float>(o.rot));
+                        if (!obj) continue;
+
+                        if (o.rot != 0) {
+                            obj->setRotation(static_cast<float>(o.rot));
+                        }
+
+                        ++placed;
                     }
-
-                    ++placed;
                 }
 
                 lb::colors::clearTransient();
 
+                bool groupedUndo = false;
+                if (created->count() > 0) {
+                    if (auto undo = UndoObject::createWithArray(created, UndoCommand::Paste)) {
+                        layer->addToUndoList(undo, false);
+                        groupedUndo = true;
+
+                        layer->m_editorUI->deselectAll();
+                        layer->m_editorUI->selectObjects(created, true);
+                        layer->m_editorUI->updateButtons();
+                        layer->m_editorUI->updateObjectInfoLabel();
+                    }
+                }
+
+                std::string status =
+                    "Placed " + std::to_string(placed) +
+                    " of " + std::to_string(objects.size()) + " planned objects. ";
+
+                if (groupedUndo) {
+                    status += "All generated objects, including editor-created helpers, are grouped into one Undo step.";
+                } else if (created->count() > 0) {
+                    status += "WARNING: the objects were created, but the editor could not register the grouped Undo operation.";
+                } else {
+                    status += "No objects could be placed.";
+                }
+
                 FLAlertLayer::create(
                     "AI Level Builder",
-                    "Placed " + std::to_string(placed) +
-                        " of " + std::to_string(objects.size()) +
-                        " objects. You can undo them in the editor.",
+                    status,
                     "OK"
                 )->show();
             }

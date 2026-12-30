@@ -64,6 +64,32 @@ inline void clearTransient() {
     rotations().clear();
 }
 
+#ifndef LB_NO_GEODE
+// While a generated batch is being placed, collect every object created by
+// LevelEditorLayer::createObject, including helper objects created by addSpecial.
+inline cocos2d::CCArray*& activeObjectBatch() {
+    static cocos2d::CCArray* current = nullptr;
+    return current;
+}
+
+class ScopedObjectBatch {
+    cocos2d::CCArray* m_previous;
+
+public:
+    explicit ScopedObjectBatch(cocos2d::CCArray* objects)
+      : m_previous(activeObjectBatch()) {
+        activeObjectBatch() = objects;
+    }
+
+    ~ScopedObjectBatch() {
+        activeObjectBatch() = m_previous;
+    }
+
+    ScopedObjectBatch(const ScopedObjectBatch&) = delete;
+    ScopedObjectBatch& operator=(const ScopedObjectBatch&) = delete;
+};
+#endif
+
 namespace detail {
 inline std::string norm(std::string value) {
     for (char& c : value) {
@@ -445,7 +471,7 @@ inline std::string rewrite(const std::string& text) {
 
 #ifndef LB_NO_GEODE
 class $modify(LBColorsEditorLayer, LevelEditorLayer) {
-    GameObject* createObject(int id, cocos2d::CCPoint pos, bool undo) {
+    GameObject* createObject(int id, cocos2d::CCPoint pos, bool noUndo) {
         constexpr float kPadDrop = 12.f;
 
         cocos2d::CCPoint placeAt = pos;
@@ -503,8 +529,15 @@ class $modify(LBColorsEditorLayer, LevelEditorLayer) {
             }
         }
 
+        // A batch suppresses per-object undo entries. The caller registers one
+        // UndoObject for the complete array after all primary and helper objects exist.
+        auto* batch = lb::colors::activeObjectBatch();
         GameObject* object =
-            LevelEditorLayer::createObject(id, placeAt, undo);
+            LevelEditorLayer::createObject(id, placeAt, batch ? true : noUndo);
+
+        if (object && batch) {
+            batch->addObject(object);
+        }
 
         auto& pending = lb::colors::pending();
 
