@@ -37,6 +37,7 @@ struct Result {
     bool ok = false;
     // True when the state-search cap discarded possible paths; a failed result is then inconclusive.
     bool incomplete = false;
+    bool workLimited = false; // total transition budget reached before the search was complete
     float failX = 0.f;       // cell where every attempt died
     std::string why;         // "spike" or "wall"
     std::string skipped;     // names of objects the simulator can't handle
@@ -47,7 +48,8 @@ constexpr float kSpeed = 311.58f / 30.f / 60.f;   // cells per frame
 constexpr float kV0 = 11.180032f / 30.f;          // jump speed, cells per frame
 constexpr float kG = 0.958199f / 30.f;            // gravity, cells per frame^2
 constexpr int kSub = 4;                           // substeps per frame
-constexpr std::size_t kMaxStatesPerFrame = 3000;    // bounded search workload
+constexpr std::size_t kMaxStatesPerFrame = 3000;    // maximum retained states per frame
+constexpr std::size_t kMaxTransitionsPerCheck = 500000; // hard CPU-work budget for mobile devices
 constexpr float kStartX = -4.f;
 // A hazard kills when it is closer than this (in cells) to the cube's side, measured on the in-game path
 // preview: the cube died with its centre 0.68 cells before a small spike. Set 0.0 for the full cube width.
@@ -644,32 +646,50 @@ inline Result check(const std::vector<Obj>& objs, float margin) {
     };
 
     std::vector<State> cur(1), nxt;
+    std::size_t transitions = 0;
     for (int f = 0; f < frames; ++f) {
         nxt.clear();
         std::unordered_set<uint64_t> seen;
         const char* lastWhy = "spike";
+        bool stateLimitReached = false;
         for (auto const& st : cur) {
             for (int p = 0; p < 2; ++p) {
                 bool press = p == 1;
                 if (press && !st.gr && orbHere(xs[f], st.y, st.lastOrb) < 0) continue;
+
+                if (transitions >= kMaxTransitionsPerCheck) {
+                    res.incomplete = true;
+                    res.workLimited = true;
+                    res.failX = xs[f] + 0.5f;
+                    res.why = "search workload limit";
+                    return res;
+                }
+                ++transitions;
+
                 State ns = st;
                 const char* why = "spike";
                 if (!step(ns, press, f, &why)) {
                     lastWhy = why;
                     continue;
                 }
-                if (seen.insert(stateKey(ns)).second) nxt.push_back(ns);
+                if (seen.insert(stateKey(ns)).second) {
+                    // Stop as soon as one state beyond the cap is discovered. This bounds
+                    // both nxt and seen; resizing after the full expansion was too late.
+                    if (nxt.size() >= kMaxStatesPerFrame) {
+                        res.incomplete = true;
+                        stateLimitReached = true;
+                        break;
+                    }
+                    nxt.push_back(ns);
+                }
             }
+            if (stateLimitReached) break;
         }
         if (nxt.empty()) {
             res.ok = false;
             res.failX = xs[f] + 0.5f;
             res.why = lastWhy;
             return res;
-        }
-        if (nxt.size() > kMaxStatesPerFrame) {
-            nxt.resize(kMaxStatesPerFrame);
-            res.incomplete = true;
         }
         cur.swap(nxt);
     }
@@ -722,7 +742,8 @@ inline std::string playText(const V& objects) {
         if (partial || exact.incomplete) {
             s = "Playability: NOT verified (no modeled path survived near cell " +
                 std::to_string(static_cast<int>(exact.failX)) + " (" + exact.why + ")";
-            if (exact.incomplete) s += "; search state limit reached";
+            if (exact.workLimited) s += "; search workload limit reached";
+            else if (exact.incomplete) s += "; search state limit reached";
             if (hasSkipped) s += "; some objects were not simulated";
             if (hasApprox) s += "; collision/activation geometry uses approximations";
             s += ")\n";
@@ -736,7 +757,7 @@ inline std::string playText(const V& objects) {
         std::string base = safe.ok
             ? "a path was found with the extra safety margin"
             : safe.incomplete
-                ? "the extra safety margin could not be verified (search state limit reached)"
+                ? "the extra safety margin could not be verified (search limit reached)"
                 : "no path was found with the extra safety margin";
         s = partial
             ? "Playability: a path was found in a partial/approximate model (" + base + ")\n"
