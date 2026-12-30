@@ -35,8 +35,8 @@ int main() {
     const Result empty = check({}, 0.f);
     expect(empty.ok, "empty modeled section is passable");
 
-    State closeA;
-    State closeB;
+    lb::sim::detail::State closeA;
+    lb::sim::detail::State closeB;
     closeA.y = 1.0001f;
     closeB.y = 1.0003f;
     expect(lb::sim::detail::stateKey(closeA) != lb::sim::detail::stateKey(closeB),
