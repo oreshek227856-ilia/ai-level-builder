@@ -76,6 +76,18 @@ inline bool isDecor(const std::string& n) { return n.rfind("deco_", 0) == 0; }
 inline bool isSlab(const std::string& n) { return n.rfind("slab_", 0) == 0; }
 inline bool isSaw(const std::string& n) { return n.rfind("saw_", 0) == 0; }
 
+// Exact raw IDs corresponding to the named saw families supported by the parser.
+inline bool isSawObject(const std::string& n) {
+    if (isSaw(n)) return true;
+    switch (idOfName(n)) {
+        case 88: case 89: case 98:
+        case 1705: case 1706: case 1707:
+            return true;
+        default:
+            return false;
+    }
+}
+
 // Object id behind a name: id123, block_2, slab_40, spike_9, saw_88, plus block/spike/slope.
 inline int idOfName(const std::string& n) {
     if (n == "block") return 1;
@@ -116,13 +128,13 @@ inline Rect solidRect(int id, int rot, int gx, int gy, bool* known) {
 
 // Hazard: the deadly part is smaller than the picture. Spikes: 20% x 40% of their size
 // (matches the old model for the normal spike); big round saws: 75%.
-inline Rect hazardRect(int id, int rot, int gx, int gy, bool* known) {
+inline Rect hazardRect(int id, int rot, int gx, int gy, bool* known, bool forceSaw = false) {
     float w = 30.f, h = 30.f;
     bool k = id > 0 && boxes::dims(id, &w, &h);
     if (known) *known = k;
     float dx = 0.f, dy = 0.f;
     boxes::alignShift(w, h, rot, &dx, &dy);
-    bool saw = w >= 38.f && std::fabs(w - h) <= 4.f;
+    bool saw = forceSaw || (w >= 38.f && std::fabs(w - h) <= 4.f);
     float fw = saw ? 0.75f : 0.2f, fh = saw ? 0.75f : 0.4f;
     float lw = w * fw, lh = h * fh;
     float ww = (rot == 90 || rot == 270) ? lh : lw;
@@ -335,7 +347,7 @@ inline Result check(
             }
         } else if (isSpike(o.name) || isSaw(o.name) || rt == 47) {
             bool kn = true;
-            addRect(spikeRects, spikeCol, hazardRect(idOfName(o.name), rotFor(o), o.x, o.y, &kn));
+            addRect(spikeRects, spikeCol, hazardRect(idOfName(o.name), rotFor(o), o.x, o.y, &kn, isSawObject(o.name)));
             // Animated hazards use a generic hazard envelope until their exact collision
             // geometry is measured. Unknown dimensions are also approximated.
             ++res.approx; // the simplified deadly envelope is approximate even with measured outer dimensions
@@ -358,7 +370,7 @@ inline Result check(
             if (!kn) ++res.approx;
         } else if (rt == 2) {
             bool kn = true;   // other hazard: spike-like or saw-like hitbox from its size
-            addRect(spikeRects, spikeCol, hazardRect(idOfName(o.name), rotFor(o), o.x, o.y, &kn));
+            addRect(spikeRects, spikeCol, hazardRect(idOfName(o.name), rotFor(o), o.x, o.y, &kn, isSawObject(o.name)));
             ++res.approx;
         } else {
             skipped.insert(o.name);
