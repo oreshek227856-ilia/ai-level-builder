@@ -66,7 +66,6 @@ inline std::string scanNames() {
     }
 
     for (int id = kFirstObjectID; id <= kLastObjectID; ++id) {
-        if (!onlyIds.empty() && std::find(onlyIds.begin(), onlyIds.end(), id) == onlyIds.end()) continue;
         const char* frame = toolbox->intKeyToFrame(id);
         if (!frame || !*frame) continue;
 
@@ -111,6 +110,7 @@ inline std::string scanBoxes(const std::vector<int>& onlyIds = {}) {
     int failed = 0;
 
     for (int id = kFirstObjectID; id <= kLastObjectID; ++id) {
+        if (!onlyIds.empty() && std::find(onlyIds.begin(), onlyIds.end(), id) == onlyIds.end()) continue;
         const char* frame = toolbox->intKeyToFrame(id);
         if (!frame || !*frame) continue;
 
