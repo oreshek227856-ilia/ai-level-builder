@@ -86,6 +86,26 @@ int main() {
     const Result orb = check({Obj{"yellow_orb", 5, 0, 0}}, 0.f);
     expect(orb.approx > 0, "orb activation window is marked approximate");
 
+    const Result rawYellowOrb = check({Obj{"id36", 5, 0, 0}}, 0.f);
+    expect(rawYellowOrb.skipped.empty() && rawYellowOrb.approx > 0,
+           "raw yellow-orb ID uses the same approximate model as its named form");
+    const Result rawPinkOrb = check({Obj{"id141", 5, 0, 0}}, 0.f);
+    expect(rawPinkOrb.skipped.empty() && rawPinkOrb.approx > 0,
+           "raw pink-orb ID uses the same approximate model as its named form");
+    const Result rawRedOrb = check({Obj{"id1333", 5, 0, 0}}, 0.f);
+    expect(rawRedOrb.skipped.empty() && rawRedOrb.approx > 0,
+           "raw red-orb ID uses the same approximate model as its named form");
+
+    const Result rawYellowPad = check({Obj{"id35", 5, 0, 0}}, 0.f);
+    expect(rawYellowPad.skipped.empty() && rawYellowPad.approx > 0,
+           "raw yellow-pad ID uses the same approximate model as its named form");
+    const Result rawPinkPad = check({Obj{"id140", 5, 0, 0}}, 0.f);
+    expect(rawPinkPad.skipped.empty() && rawPinkPad.approx > 0,
+           "raw pink-pad ID uses the same approximate model as its named form");
+    const Result rawRedPad = check({Obj{"id1332", 5, 0, 0}}, 0.f);
+    expect(rawRedPad.skipped.empty() && rawRedPad.approx > 0,
+           "raw red-pad ID uses the same approximate model as its named form");
+
     const Result animatedHazard = check({Obj{"id918", 5, 0, 0}}, 0.f);
     expect(animatedHazard.skipped.empty(), "animated hazard is modeled instead of silently skipped");
     expect(animatedHazard.approx > 0, "animated hazard is explicitly marked approximate");
