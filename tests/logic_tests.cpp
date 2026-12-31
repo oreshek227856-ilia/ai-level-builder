@@ -167,6 +167,38 @@ int main() {
            std::fabs(overlappingOrbPass.vy - lb::sim::kV0) < 1e-5f,
            "only the first eligible ordinary orb activates in one collision pass");
 
+    const std::vector<Thing> orderedTestPads{{
+        5, 0, 16.f / 11.180032f,
+        lb::sim::detail::activationRectFor("yellow_pad", 5, 0, false)
+    }};
+    State padThenOrb;
+    padThenOrb.gr = false;
+    padThenOrb.jumpHeld = true;
+    const std::unordered_map<int, std::vector<lb::sim::detail::ActivationRef>> padThenOrbOrder{{
+        5, {{false, 0}, {true, 0}}
+    }};
+    lb::sim::detail::detectActivationContacts(
+        padThenOrb, testOrbs, orderedTestPads, padThenOrbOrder, 6.05f, 0.f
+    );
+    expect(std::fabs(padThenOrb.vy - lb::sim::kV0) < 1e-5f &&
+           lb::sim::detail::wasActivated(padThenOrb.usedPads, 0) &&
+           lb::sim::detail::wasActivated(padThenOrb.usedOrbs, 0),
+           "a later orb in collision order overrides an earlier pad velocity");
+
+    State orbThenPad;
+    orbThenPad.gr = false;
+    orbThenPad.jumpHeld = true;
+    const std::unordered_map<int, std::vector<lb::sim::detail::ActivationRef>> orbThenPadOrder{{
+        5, {{true, 0}, {false, 0}}
+    }};
+    lb::sim::detail::detectActivationContacts(
+        orbThenPad, testOrbs, orderedTestPads, orbThenPadOrder, 6.05f, 0.f
+    );
+    expect(std::fabs(orbThenPad.vy - (16.f / 30.f)) < 1e-5f &&
+           lb::sim::detail::wasActivated(orbThenPad.usedPads, 0) &&
+           lb::sim::detail::wasActivated(orbThenPad.usedOrbs, 0),
+           "a later pad in collision order overrides an earlier orb velocity");
+
     State touchingOrb;
     touchingOrb.touchingOrbs.resize(1);
     lb::sim::detail::markActivated(touchingOrb.touchingOrbs, 0);
