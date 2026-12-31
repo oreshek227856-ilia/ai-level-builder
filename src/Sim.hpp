@@ -395,40 +395,6 @@ inline void clearTouchedOrbs(State& state) {
     std::fill(state.touchingOrbs.begin(), state.touchingOrbs.end(), std::uint64_t{0});
 }
 
-// Called after the player's physics update/collision pass. If jump is held, touching an orb
-// consumes the buffered input immediately; otherwise the contact is available to the next press.
-inline void detectOrbContacts(
-    State& state,
-    const std::vector<Thing>& orbs,
-    const std::unordered_map<int, std::vector<int>>& columns,
-    float playerX,
-    float playerY
-) {
-    clearTouchedOrbs(state);
-    const int bx = static_cast<int>(std::floor(playerX));
-    // In GD 2.2081 updateJumpVariables() clears m_touchedRing before each
-    // collision pass. ringJump() sets it after the first successful ordinary
-    // ring activation, so another ordinary ring cannot activate in this pass.
-    bool activatedThisPass = false;
-    for (int cx = bx - 1; cx <= bx + 2; ++cx) {
-        auto it = columns.find(cx);
-        if (it == columns.end()) continue;
-        for (int index : it->second) {
-            if (wasActivated(state.usedOrbs, index)) continue;
-            const auto& orb = orbs[static_cast<std::size_t>(index)];
-            if (!overlapsPlayerRect(orb.rect, playerX, playerY)) continue;
-            if (state.jumpHeld) {
-                if (activatedThisPass) break;
-                activatedThisPass = activateOrb(state, orbs, index);
-                if (activatedThisPass) break;
-            } else {
-                markActivated(state.touchingOrbs, index);
-            }
-        }
-        if (activatedThisPass) break;
-    }
-}
-
 // Resolve pads and orbs in one ordered collision pass. The game iterates its
 // collision-object list once and dispatches pad/ring handlers from that list;
 // processing every pad before every orb would produce the wrong final velocity
@@ -442,6 +408,9 @@ inline void detectActivationContacts(
     float playerX,
     float playerY
 ) {
+    // Each engine collision pass starts with fresh ring-touch flags. Retain only
+    // contacts observed during this pass so a departed orb cannot be activated later.
+    clearTouchedOrbs(state);
     const int bx = static_cast<int>(std::floor(playerX));
     bool activatedOrbThisPass = false;
     for (int cx = bx - 1; cx <= bx + 2; ++cx) {
@@ -469,30 +438,6 @@ inline void detectActivationContacts(
                 state.rate = 0.f;
                 markActivated(state.usedPads, ref.index);
             }
-        }
-    }
-}
-
-// Pads activate automatically on collision; they do not consume a jump-button event.
-inline void detectPadContacts(
-    State& state,
-    const std::vector<Thing>& pads,
-    const std::unordered_map<int, std::vector<int>>& columns,
-    float playerX,
-    float playerY
-) {
-    const int bx = static_cast<int>(std::floor(playerX));
-    for (int cx = bx - 1; cx <= bx + 2; ++cx) {
-        auto it = columns.find(cx);
-        if (it == columns.end()) continue;
-        for (int index : it->second) {
-            if (wasActivated(state.usedPads, index)) continue;
-            const auto& pad = pads[static_cast<std::size_t>(index)];
-            if (!overlapsPlayerRect(pad.rect, playerX, playerY)) continue;
-            state.vy = kV0 * pad.power;
-            state.gr = false;
-            state.rate = 0.f;
-            markActivated(state.usedPads, index);
         }
     }
 }
