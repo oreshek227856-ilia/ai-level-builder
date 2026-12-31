@@ -149,18 +149,22 @@ int main() {
     using lb::sim::detail::Thing;
     using lb::sim::detail::State;
     const std::vector<Thing> testOrbs{{5, 0, 1.f, yellowOrbRect}};
-    std::unordered_map<int, std::vector<int>> testOrbColumns{{5, {0}}};
+    const std::unordered_map<int, std::vector<lb::sim::detail::ActivationRef>> testOrbOrder{{
+        5, {{true, 0}}
+    }};
 
     const std::vector<Thing> overlappingOrbs{
         {5, 0, 1.f, yellowOrbRect},
         {5, 0, 0.72f, yellowOrbRect}
     };
-    std::unordered_map<int, std::vector<int>> overlappingOrbColumns{{5, {0, 1}}};
+    const std::unordered_map<int, std::vector<lb::sim::detail::ActivationRef>> overlappingOrbOrder{{
+        5, {{true, 0}, {true, 1}}
+    }};
     State overlappingOrbPass;
     overlappingOrbPass.gr = false;
     overlappingOrbPass.jumpHeld = true;
-    lb::sim::detail::detectOrbContacts(
-        overlappingOrbPass, overlappingOrbs, overlappingOrbColumns, 6.05f, 0.f
+    lb::sim::detail::detectActivationContacts(
+        overlappingOrbPass, overlappingOrbs, {}, overlappingOrbOrder, 6.05f, 0.f
     );
     expect(lb::sim::detail::wasActivated(overlappingOrbPass.usedOrbs, 0) &&
            !lb::sim::detail::wasActivated(overlappingOrbPass.usedOrbs, 1) &&
@@ -211,7 +215,7 @@ int main() {
     bufferedOrb.gr = false;
     expect(!lb::sim::detail::pressJump(bufferedOrb, testOrbs) && bufferedOrb.jumpHeld,
            "an airborne press is buffered instead of being discarded");
-    lb::sim::detail::detectOrbContacts(bufferedOrb, testOrbs, testOrbColumns, 6.05f, 0.f);
+    lb::sim::detail::detectActivationContacts(bufferedOrb, testOrbs, {}, testOrbOrder, 6.05f, 0.f);
     expect(lb::sim::detail::wasActivated(bufferedOrb.usedOrbs, 0) &&
            std::fabs(bufferedOrb.vy - lb::sim::kV0) < 1e-5f,
            "a buffered held press activates an orb when collision is detected");
@@ -220,16 +224,28 @@ int main() {
     releasedBeforeContact.gr = false;
     lb::sim::detail::pressJump(releasedBeforeContact, testOrbs);
     lb::sim::detail::releaseJump(releasedBeforeContact);
-    lb::sim::detail::detectOrbContacts(releasedBeforeContact, testOrbs, testOrbColumns, 6.05f, 0.f);
+    lb::sim::detail::detectActivationContacts(releasedBeforeContact, testOrbs, {}, testOrbOrder, 6.05f, 0.f);
     expect(!lb::sim::detail::wasActivated(releasedBeforeContact.usedOrbs, 0) &&
            lb::sim::detail::wasActivated(releasedBeforeContact.touchingOrbs, 0),
            "releasing before orb contact cancels the buffered activation");
 
+    State staleOrbContact;
+    staleOrbContact.touchingOrbs.resize(1);
+    lb::sim::detail::markActivated(staleOrbContact.touchingOrbs, 0);
+    lb::sim::detail::detectActivationContacts(
+        staleOrbContact, testOrbs, {}, testOrbOrder, 20.f, 0.f
+    );
+    expect(!lb::sim::detail::wasActivated(staleOrbContact.touchingOrbs, 0) &&
+           !lb::sim::detail::wasActivated(staleOrbContact.usedOrbs, 0),
+           "an orb contact is cleared when the player leaves it before the next collision pass");
+
     const std::vector<Thing> testPads{{5, 0, 16.f / 11.180032f,
         lb::sim::detail::activationRectFor("yellow_pad", 5, 0, false)}};
-    std::unordered_map<int, std::vector<int>> testPadColumns{{5, {0}}};
+    const std::unordered_map<int, std::vector<lb::sim::detail::ActivationRef>> testPadOrder{{
+        5, {{false, 0}}
+    }};
     State automaticPad;
-    lb::sim::detail::detectPadContacts(automaticPad, testPads, testPadColumns, 5.1f, 0.f);
+    lb::sim::detail::detectActivationContacts(automaticPad, {}, testPads, testPadOrder, 5.1f, 0.f);
     expect(lb::sim::detail::wasActivated(automaticPad.usedPads, 0) &&
            !automaticPad.gr && std::fabs(automaticPad.vy - 16.f / 30.f) < 1e-5f,
            "a pad activates automatically on collision without a jump press");
