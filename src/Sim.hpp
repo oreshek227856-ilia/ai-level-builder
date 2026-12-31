@@ -401,6 +401,10 @@ inline void detectOrbContacts(
 ) {
     clearTouchedOrbs(state);
     const int bx = static_cast<int>(std::floor(playerX));
+    // In GD 2.2081 updateJumpVariables() clears m_touchedRing before each
+    // collision pass. ringJump() sets it after the first successful ordinary
+    // ring activation, so another ordinary ring cannot activate in this pass.
+    bool activatedThisPass = false;
     for (int cx = bx - 1; cx <= bx + 2; ++cx) {
         auto it = columns.find(cx);
         if (it == columns.end()) continue;
@@ -408,9 +412,15 @@ inline void detectOrbContacts(
             if (wasActivated(state.usedOrbs, index)) continue;
             const auto& orb = orbs[static_cast<std::size_t>(index)];
             if (!overlapsPlayerRect(orb.rect, playerX, playerY)) continue;
-            if (state.jumpHeld) activateOrb(state, orbs, index);
-            else markActivated(state.touchingOrbs, index);
+            if (state.jumpHeld) {
+                if (activatedThisPass) break;
+                activatedThisPass = activateOrb(state, orbs, index);
+                if (activatedThisPass) break;
+            } else {
+                markActivated(state.touchingOrbs, index);
+            }
         }
+        if (activatedThisPass) break;
     }
 }
 
