@@ -115,7 +115,7 @@ int main() {
            "pad checks disclose that Multi Activate is not represented by the current input");
     expect(orb.approx > 0, "orb activation timing/player-box model is marked approximate");
 
-    const Rect yellowOrbRect = lb::sim::detail::activationRectFor("yellow_orb", 5, 0, true);
+    const auto yellowOrbRect = lb::sim::detail::activationRectFor("yellow_orb", 5, 0, true);
     expect(std::fabs((yellowOrbRect.x1 - yellowOrbRect.x0) - 1.2f) < 1e-5f &&
            std::fabs((yellowOrbRect.y1 - yellowOrbRect.y0) - 1.2f) < 1e-5f,
            "yellow orb activation rectangle uses the measured 36x36 game-unit box");
@@ -124,9 +124,9 @@ int main() {
     expect(!lb::sim::detail::overlapsPlayerRect(yellowOrbRect, 6.11f, 0.f),
            "cube box does not overlap the measured orb rectangle beyond the 1.1-cell boundary");
 
-    const Rect yellowPadRect = lb::sim::detail::activationRectFor("yellow_pad", 5, 0, false);
-    const Rect pinkPadRect = lb::sim::detail::activationRectFor("id140", 5, 0, false);
-    const Rect redPadRect = lb::sim::detail::activationRectFor("id1332", 5, 0, false);
+    const auto yellowPadRect = lb::sim::detail::activationRectFor("yellow_pad", 5, 0, false);
+    const auto pinkPadRect = lb::sim::detail::activationRectFor("id140", 5, 0, false);
+    const auto redPadRect = lb::sim::detail::activationRectFor("id1332", 5, 0, false);
     expect(std::fabs((yellowPadRect.x1 - yellowPadRect.x0) - (25.f / 30.f)) < 1e-5f &&
            std::fabs((yellowPadRect.y1 - yellowPadRect.y0) - (4.f / 30.f)) < 1e-5f,
            "yellow pad uses its measured 25x4 activation rectangle");
