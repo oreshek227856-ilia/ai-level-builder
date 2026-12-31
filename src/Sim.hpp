@@ -522,7 +522,6 @@ inline Result check(
         return 0;
     };
     std::vector<Thing> orbs, pads;
-    std::unordered_map<int, std::vector<int>> orbCol, padCol;
     std::unordered_map<int, std::vector<ActivationRef>> activationCol;
     std::vector<Slope> slopes;
     std::unordered_map<int, std::vector<int>> slopeCol;  // column -> indices into slopes
@@ -567,14 +566,12 @@ inline Result check(
             res.assumesDefaultOneShot = true;
             ++res.approx; // measured object rect; 240-Hz input sampling and exact between-step timestamps remain simplified
             const int index = static_cast<int>(orbs.size());
-            orbCol[o.x].push_back(index);
             orbs.push_back({o.x, o.y, orbPower(o.name), activationRectFor(o.name, o.x, o.y, true)});
             activationCol[o.x].push_back({true, index});
         } else if (padPower(o.name) > 0.f) {
             res.assumesDefaultOneShot = true;
             ++res.approx; // measured object rect; 240-Hz input sampling and exact between-step timestamps remain simplified
             const int index = static_cast<int>(pads.size());
-            padCol[o.x].push_back(index);
             pads.push_back({o.x, o.y, padPower(o.name), activationRectFor(o.name, o.x, o.y, false)});
             activationCol[o.x].push_back({false, index});
         } else if (speedUnits(o.name) > 0.f) {
