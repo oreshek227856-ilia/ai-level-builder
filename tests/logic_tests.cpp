@@ -151,6 +151,22 @@ int main() {
     const std::vector<Thing> testOrbs{{5, 0, 1.f, yellowOrbRect}};
     std::unordered_map<int, std::vector<int>> testOrbColumns{{5, {0}}};
 
+    const std::vector<Thing> overlappingOrbs{
+        {5, 0, 1.f, yellowOrbRect},
+        {5, 0, 0.72f, yellowOrbRect}
+    };
+    std::unordered_map<int, std::vector<int>> overlappingOrbColumns{{5, {0, 1}}};
+    State overlappingOrbPass;
+    overlappingOrbPass.gr = false;
+    overlappingOrbPass.jumpHeld = true;
+    lb::sim::detail::detectOrbContacts(
+        overlappingOrbPass, overlappingOrbs, overlappingOrbColumns, 6.05f, 0.f
+    );
+    expect(lb::sim::detail::wasActivated(overlappingOrbPass.usedOrbs, 0) &&
+           !lb::sim::detail::wasActivated(overlappingOrbPass.usedOrbs, 1) &&
+           std::fabs(overlappingOrbPass.vy - lb::sim::kV0) < 1e-5f,
+           "only the first eligible ordinary orb activates in one collision pass");
+
     State touchingOrb;
     touchingOrb.touchingOrbs.resize(1);
     lb::sim::detail::markActivated(touchingOrb.touchingOrbs, 0);
