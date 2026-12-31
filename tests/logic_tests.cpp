@@ -178,7 +178,7 @@ int main() {
         5, {{false, 0}, {true, 0}}
     }};
     lb::sim::detail::detectActivationContacts(
-        padThenOrb, testOrbs, orderedTestPads, padThenOrbOrder, 6.05f, 0.f
+        padThenOrb, testOrbs, orderedTestPads, padThenOrbOrder, 5.1f, 0.f
     );
     expect(std::fabs(padThenOrb.vy - lb::sim::kV0) < 1e-5f &&
            lb::sim::detail::wasActivated(padThenOrb.usedPads, 0) &&
@@ -192,7 +192,7 @@ int main() {
         5, {{true, 0}, {false, 0}}
     }};
     lb::sim::detail::detectActivationContacts(
-        orbThenPad, testOrbs, orderedTestPads, orbThenPadOrder, 6.05f, 0.f
+        orbThenPad, testOrbs, orderedTestPads, orbThenPadOrder, 5.1f, 0.f
     );
     expect(std::fabs(orbThenPad.vy - (16.f / 30.f)) < 1e-5f &&
            lb::sim::detail::wasActivated(orbThenPad.usedPads, 0) &&
