@@ -342,7 +342,11 @@ inline bool wasActivated(const std::vector<std::uint64_t>& bits, int index) {
 inline void markActivated(std::vector<std::uint64_t>& bits, int index) {
     if (index < 0) return;
     const std::size_t word = static_cast<std::size_t>(index / 64);
-    if (word < bits.size()) bits[word] |= (std::uint64_t{1} << (index % 64));
+    // State helpers are also exercised independently by logic tests and may receive
+    // a default-constructed State. Grow on demand rather than silently dropping a
+    // valid contact/activation when its bitset has not yet been pre-sized.
+    if (word >= bits.size()) bits.resize(word + 1, 0);
+    bits[word] |= (std::uint64_t{1} << (index % 64));
 }
 
 inline bool activateOrb(State& state, const std::vector<Thing>& orbs, int index) {
