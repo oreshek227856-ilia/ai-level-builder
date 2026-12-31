@@ -234,6 +234,11 @@ struct Thing {
     Rect rect;
 };
 
+struct ActivationRef {
+    bool orb;
+    int index;
+};
+
 // Runtime scanner measurements from GD 2.2.144 after GameObject::customSetup().
 // The zero-radius collision path in 2.2081 checks the object's getObjectRect()
 // against the player's rectangle, so these measured rectangles are the relevant
@@ -424,6 +429,50 @@ inline void detectOrbContacts(
     }
 }
 
+// Resolve pads and orbs in one ordered collision pass. The game iterates its
+// collision-object list once and dispatches pad/ring handlers from that list;
+// processing every pad before every orb would produce the wrong final velocity
+// when both overlap the player. Entries retain their source order within a grid
+// column; columns are visited left-to-right as the simulator's broad phase.
+inline void detectActivationContacts(
+    State& state,
+    const std::vector<Thing>& orbs,
+    const std::vector<Thing>& pads,
+    const std::unordered_map<int, std::vector<ActivationRef>>& columns,
+    float playerX,
+    float playerY
+) {
+    const int bx = static_cast<int>(std::floor(playerX));
+    bool activatedOrbThisPass = false;
+    for (int cx = bx - 1; cx <= bx + 2; ++cx) {
+        auto it = columns.find(cx);
+        if (it == columns.end()) continue;
+        for (const ActivationRef& ref : it->second) {
+            if (ref.orb) {
+                if (ref.index < 0 || static_cast<std::size_t>(ref.index) >= orbs.size() ||
+                    wasActivated(state.usedOrbs, ref.index)) continue;
+                const auto& orb = orbs[static_cast<std::size_t>(ref.index)];
+                if (!overlapsPlayerRect(orb.rect, playerX, playerY)) continue;
+                if (state.jumpHeld) {
+                    if (!activatedOrbThisPass)
+                        activatedOrbThisPass = activateOrb(state, orbs, ref.index);
+                } else {
+                    markActivated(state.touchingOrbs, ref.index);
+                }
+            } else {
+                if (ref.index < 0 || static_cast<std::size_t>(ref.index) >= pads.size() ||
+                    wasActivated(state.usedPads, ref.index)) continue;
+                const auto& pad = pads[static_cast<std::size_t>(ref.index)];
+                if (!overlapsPlayerRect(pad.rect, playerX, playerY)) continue;
+                state.vy = kV0 * pad.power;
+                state.gr = false;
+                state.rate = 0.f;
+                markActivated(state.usedPads, ref.index);
+            }
+        }
+    }
+}
+
 // Pads activate automatically on collision; they do not consume a jump-button event.
 inline void detectPadContacts(
     State& state,
@@ -474,6 +523,7 @@ inline Result check(
     };
     std::vector<Thing> orbs, pads;
     std::unordered_map<int, std::vector<int>> orbCol, padCol;
+    std::unordered_map<int, std::vector<ActivationRef>> activationCol;
     std::vector<Slope> slopes;
     std::unordered_map<int, std::vector<int>> slopeCol;  // column -> indices into slopes
     std::unordered_set<std::string> skipped;
@@ -516,13 +566,17 @@ inline Result check(
         } else if (orbPower(o.name) > 0.f) {
             res.assumesDefaultOneShot = true;
             ++res.approx; // measured object rect; 240-Hz input sampling and exact between-step timestamps remain simplified
-            orbCol[o.x].push_back(static_cast<int>(orbs.size()));
+            const int index = static_cast<int>(orbs.size());
+            orbCol[o.x].push_back(index);
             orbs.push_back({o.x, o.y, orbPower(o.name), activationRectFor(o.name, o.x, o.y, true)});
+            activationCol[o.x].push_back({true, index});
         } else if (padPower(o.name) > 0.f) {
             res.assumesDefaultOneShot = true;
             ++res.approx; // measured object rect; 240-Hz input sampling and exact between-step timestamps remain simplified
-            padCol[o.x].push_back(static_cast<int>(pads.size()));
+            const int index = static_cast<int>(pads.size());
+            padCol[o.x].push_back(index);
             pads.push_back({o.x, o.y, padPower(o.name), activationRectFor(o.name, o.x, o.y, false)});
+            activationCol[o.x].push_back({false, index});
         } else if (speedUnits(o.name) > 0.f) {
             ++res.approx; // portal activation is simplified to an x-coordinate crossing
             speedPts.push_back({o.x, speedUnits(o.name) / 30.f / 60.f});
@@ -835,9 +889,8 @@ inline Result check(
         s.gr = gr;
         s.rate = gr ? rate : 0.f;
 
-        // Pads and orbs are resolved after movement, in the collision phase.
-        detectPadContacts(s, pads, padCol, x, s.y);
-        detectOrbContacts(s, orbs, orbCol, x, s.y);
+        // Resolve pads and orbs together, preserving their collision-list order.
+        detectActivationContacts(s, orbs, pads, activationCol, x, s.y);
         return true;
     };
 
