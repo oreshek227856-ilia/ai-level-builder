@@ -50,8 +50,8 @@ struct Result {
 constexpr float kSpeed = 311.58f / 30.f / 60.f;   // cells per frame
 constexpr float kV0 = 11.180032f / 30.f;          // jump speed, cells per frame
 constexpr float kG = 0.958199f / 30.f;            // gravity, cells per frame^2
-constexpr int kSub = 4;                           // substeps per frame
-constexpr std::size_t kMaxStatesPerFrame = 3000;    // maximum retained states per frame
+constexpr int kSub = 4;                           // 240-Hz physics steps per 60-Hz frame
+constexpr std::size_t kMaxStatesPerStep = 3000;    // maximum retained states per physics step
 constexpr std::size_t kMaxTransitionsPerCheck = 500000; // hard CPU-work budget for mobile devices
 constexpr float kStartX = -4.f;
 // A hazard kills when it is closer than this (in cells) to the cube's side, measured on the in-game path
@@ -283,6 +283,8 @@ struct State {
     float vy = 0.f;
     bool gr = true;
     float rate = 0.f;     // vertical speed while riding a slope (cells per frame), 0 on flat ground
+    bool jumpHeld = false;
+    std::vector<std::uint64_t> touchingOrbs; // contacts from the previous collision pass
     std::vector<std::uint64_t> usedOrbs;
     std::vector<std::uint64_t> usedPads;
 };
@@ -291,9 +293,11 @@ struct StateKey {
     int64_t y;
     int64_t vy;
     int64_t rate;
+    std::vector<std::uint64_t> touchingOrbs;
     std::vector<std::uint64_t> usedOrbs;
     std::vector<std::uint64_t> usedPads;
     bool grounded;
+    bool jumpHeld;
 
     bool operator==(const StateKey&) const = default;
 };
@@ -306,9 +310,11 @@ struct StateKeyHash {
         };
         combine(std::hash<int64_t>{}(s.vy));
         combine(std::hash<int64_t>{}(s.rate));
+        for (auto v : s.touchingOrbs) combine(std::hash<std::uint64_t>{}(v));
         for (auto v : s.usedOrbs) combine(std::hash<std::uint64_t>{}(v));
         for (auto v : s.usedPads) combine(std::hash<std::uint64_t>{}(v));
         combine(std::hash<bool>{}(s.grounded));
+        combine(std::hash<bool>{}(s.jumpHeld));
         return h;
     }
 };
@@ -320,9 +326,11 @@ inline StateKey stateKey(const State& s) {
         static_cast<int64_t>(std::lround(s.y * 10000.f)),
         static_cast<int64_t>(std::lround(s.vy * 10000.f)),
         static_cast<int64_t>(std::lround(s.rate * 10000.f)),
+        s.touchingOrbs,
         s.usedOrbs,
         s.usedPads,
-        s.gr
+        s.gr,
+        s.jumpHeld
     };
 }
 
@@ -335,6 +343,95 @@ inline void markActivated(std::vector<std::uint64_t>& bits, int index) {
     if (index < 0) return;
     const std::size_t word = static_cast<std::size_t>(index / 64);
     if (word < bits.size()) bits[word] |= (std::uint64_t{1} << (index % 64));
+}
+
+inline bool activateOrb(State& state, const std::vector<Thing>& orbs, int index) {
+    if (index < 0 || static_cast<std::size_t>(index) >= orbs.size() ||
+        wasActivated(state.usedOrbs, index)) return false;
+    state.vy = kV0 * orbs[static_cast<std::size_t>(index)].power;
+    state.gr = false;
+    state.rate = 0.f;
+    markActivated(state.usedOrbs, index);
+    return true;
+}
+
+// A press is an edge, not a per-frame boolean. Airborne presses remain buffered until release
+// and can activate an orb on a later collision step.
+inline bool pressJump(State& state, const std::vector<Thing>& orbs) {
+    if (state.jumpHeld) return false;
+    state.jumpHeld = true;
+
+    bool wasTouchingOrb = false;
+    for (std::size_t i = 0; i < orbs.size(); ++i) {
+        if (!wasActivated(state.touchingOrbs, static_cast<int>(i))) continue;
+        wasTouchingOrb = true;
+        if (activateOrb(state, orbs, static_cast<int>(i))) return true;
+    }
+    if (wasTouchingOrb) return false;
+
+    if (state.gr) {
+        state.vy = kV0;
+        state.gr = false;
+        state.rate = 0.f;
+        return true;
+    }
+    return false; // buffered while airborne
+}
+
+inline void releaseJump(State& state) {
+    state.jumpHeld = false;
+}
+
+inline void clearTouchedOrbs(State& state) {
+    std::fill(state.touchingOrbs.begin(), state.touchingOrbs.end(), std::uint64_t{0});
+}
+
+// Called after the player's physics update/collision pass. If jump is held, touching an orb
+// consumes the buffered input immediately; otherwise the contact is available to the next press.
+inline void detectOrbContacts(
+    State& state,
+    const std::vector<Thing>& orbs,
+    const std::unordered_map<int, std::vector<int>>& columns,
+    float playerX,
+    float playerY
+) {
+    clearTouchedOrbs(state);
+    const int bx = static_cast<int>(std::floor(playerX));
+    for (int cx = bx - 1; cx <= bx + 2; ++cx) {
+        auto it = columns.find(cx);
+        if (it == columns.end()) continue;
+        for (int index : it->second) {
+            if (wasActivated(state.usedOrbs, index)) continue;
+            const auto& orb = orbs[static_cast<std::size_t>(index)];
+            if (!overlapsPlayerRect(orb.rect, playerX, playerY)) continue;
+            if (state.jumpHeld) activateOrb(state, orbs, index);
+            else markActivated(state.touchingOrbs, index);
+        }
+    }
+}
+
+// Pads activate automatically on collision; they do not consume a jump-button event.
+inline void detectPadContacts(
+    State& state,
+    const std::vector<Thing>& pads,
+    const std::unordered_map<int, std::vector<int>>& columns,
+    float playerX,
+    float playerY
+) {
+    const int bx = static_cast<int>(std::floor(playerX));
+    for (int cx = bx - 1; cx <= bx + 2; ++cx) {
+        auto it = columns.find(cx);
+        if (it == columns.end()) continue;
+        for (int index : it->second) {
+            if (wasActivated(state.usedPads, index)) continue;
+            const auto& pad = pads[static_cast<std::size_t>(index)];
+            if (!overlapsPlayerRect(pad.rect, playerX, playerY)) continue;
+            state.vy = kV0 * pad.power;
+            state.gr = false;
+            state.rate = 0.f;
+            markActivated(state.usedPads, index);
+        }
+    }
 }
 
 } // namespace detail
@@ -404,12 +501,12 @@ inline Result check(
             ++res.approx; // the simplified deadly envelope is approximate even with measured outer dimensions
         } else if (orbPower(o.name) > 0.f) {
             res.assumesDefaultOneShot = true;
-            ++res.approx; // measured object rect; player-box and physical-step timing remain simplified
+            ++res.approx; // measured object rect; 240-Hz input sampling and exact between-step timestamps remain simplified
             orbCol[o.x].push_back(static_cast<int>(orbs.size()));
             orbs.push_back({o.x, o.y, orbPower(o.name), activationRectFor(o.name, o.x, o.y, true)});
         } else if (padPower(o.name) > 0.f) {
             res.assumesDefaultOneShot = true;
-            ++res.approx; // measured object rect; player-box and physical-step timing remain simplified
+            ++res.approx; // measured object rect; 240-Hz input sampling and exact between-step timestamps remain simplified
             padCol[o.x].push_back(static_cast<int>(pads.size()));
             pads.push_back({o.x, o.y, padPower(o.name), activationRectFor(o.name, o.x, o.y, false)});
         } else if (speedUnits(o.name) > 0.f) {
@@ -605,219 +702,192 @@ inline Result check(
     };
     // ------------------------------------------------------------------------------------
 
-    // Default behavior is one activation per object, matching GD's default Multi Activate setting.
-    auto orbHere = [&](float x0, float y, const State& state) -> int {
-        int bx = static_cast<int>(std::floor(x0));
-        for (int cx = bx - 1; cx <= bx + 2; ++cx) {
-            auto it = orbCol.find(cx);
-            if (it == orbCol.end()) continue;
-            for (int i : it->second) {
-                if (wasActivated(state.usedOrbs, i)) continue;
-                auto const& o = orbs[i];
-                if (overlapsPlayerRect(o.rect, x0, y)) return i;
-            }
-        }
-        return -1;
-    };
+    // One 240-Hz physics step. Input is processed first, then old ring contacts are reset,
+    // the player moves, and collision checks discover new orb/pad contacts.
+    auto stepSubstep = [&](State& s, int f, int substep, int action, const char** why) -> bool {
+        const float frameSpeed = xs[f + 1] - xs[f];
+        const float dx = frameSpeed / kSub;
+        const float x0 = xs[f] + dx * substep;
+        const float x = x0 + dx;
 
-    // returns false if the cube died; sets *why
-    auto step = [&](State& s, bool press, int f, const char** why) -> bool {
-        float x0 = xs[f];
+        if (action == 1) pressJump(s, orbs);
+        else if (action == 2) releaseJump(s);
+        clearTouchedOrbs(s);
+
         float y = s.y, vy = s.vy;
         bool gr = s.gr;
         float rate = s.rate;
-        const float frameSpeed = xs[f + 1] - xs[f];
+        const float climbEps = dx * 1.25f + 1e-3f;
+        bool wasGr = gr;
 
-        int oi = press ? orbHere(x0, y, s) : -1;
-        if (oi >= 0) {
-            vy = kV0 * orbs[oi].power;
-            gr = false;
-            markActivated(s.usedOrbs, oi);
-        }
-        {
-            int bx = static_cast<int>(std::floor(x0));
-            for (int cx = bx - 1; cx <= bx + 2; ++cx) {
-                auto it = padCol.find(cx);
-                if (it == padCol.end()) continue;
-                for (int i : it->second) {
-                    if (wasActivated(s.usedPads, i)) continue;
-                    auto const& p = pads[i];
-                    if (overlapsPlayerRect(p.rect, x0, y)) {
-                        vy = kV0 * p.power;
-                        gr = false;
-                        markActivated(s.usedPads, i);
-                    }
-                }
+        // 1) slopes first: ride up a floor slope, or die on a wall.
+        if (!slopes.empty()) {
+            SlopeHit sh = slopeCollide(x, y, true, climbEps, frameSpeed);
+            if (sh.wall) {
+                *why = "wall";
+                return false;
+            }
+            if (sh.climbed) {
+                y = sh.y;
+                vy = 0;
+                gr = true;
+                wasGr = true;
+                rate = sh.rate;
             }
         }
-        if (oi < 0 && gr && press) {
-            vy = kV0;
-            gr = false;
-        }
 
-        float dx = frameSpeed / kSub;
-        const float climbEps = dx * 1.25f + 1e-3f;
-        for (int k = 0; k < kSub; ++k) {
-            float x = x0 + dx * (k + 1);
-            bool wasGr = gr;
-
-            // 1) slopes first: ride up a floor slope, or die on a wall.
-            //    (Before blocks, so the cube is already at the top of a slope when it reaches
-            //    a block that stands at the same height as the slope's top.)
-            if (!slopes.empty()) {
-                SlopeHit sh = slopeCollide(x, y, true, climbEps, frameSpeed);
-                if (sh.wall) {
-                    *why = "wall";
-                    return false;
-                }
-                if (sh.climbed) {
-                    y = sh.y;
+        // 2) sideways move into a block is a wall.
+        {
+            float sTop = 0.f;
+            if (hitSolid(x, y, &sTop, nullptr)) {
+                if (sTop - y <= kInnerStep && sTop > y && vy <= 0) {
+                    y = sTop;
                     vy = 0;
                     gr = true;
                     wasGr = true;
-                    rate = sh.rate;
-                }
-            }
-            // 2) sideways move into a block is a wall
-            {
-                float sTop = 0.f;
-                if (hitSolid(x, y, &sTop, nullptr)) {
-                    // The wall kills only if the small inner box (9 units, centred) touches the block:
-                    // a block lower than kInnerStep is just stepped onto (seen on the hitbox view).
-                    if (sTop - y <= kInnerStep && sTop > y && vy <= 0) {
-                        y = sTop;
-                        vy = 0;
-                        gr = true;
-                        wasGr = true;
-                        rate = 0.f;
-                    } else {
-                        *why = "wall";
-                        return false;
-                    }
-                }
-            }
-            // 3) grounded: follow the ground down (down-slopes) or leave it (ledge / slope end)
-            if (wasGr && vy <= 0) {
-                float r = 0.f;
-                float top = supportTop(x, y, frameSpeed, &r);
-                if (rate > 0.f && r <= 0.f) {
-                    // top end of an up-slope: the cube is thrown off even if a block continues at
-                    // the same height (calibrated on the in-game path preview: about 1 cell high hop)
-                    gr = false;
-                    vy = rate * kSlopeLaunch;
                     rate = 0.f;
-                } else if (y - top <= climbEps && y >= top - 1e-4f && (top > 0.f || y <= climbEps || r != 0.f || y - top < 1e-4f)) {
-                    y = top;
-                    vy = 0;
-                    gr = true;
-                    rate = r;
                 } else {
-                    gr = false;
-                    vy = rate;      // leaving a slope keeps its vertical speed (0 off a flat ledge)
-                    rate = 0.f;
+                    *why = "wall";
+                    return false;
                 }
-            }
-            // 3b) a jump from a slope just starts with the jump speed (vy was set before the loop)
-
-            // 4) gravity and vertical move
-            vy -= kG / kSub;
-            y += vy / kSub;
-            gr = false;
-            float blkTop = 0.f, blkBot = 0.f;
-            if (hitSolid(x, y, &blkTop, &blkBot)) {
-                if (vy <= 0) {
-                    y = blkTop;
-                    vy = 0;
-                    gr = true;      // (rate is kept: riding a slope into a block of the same height)
-                } else {
-                    y = blkBot - 1.f;
-                    vy = 0;
-                }
-            }
-            if (!slopes.empty()) {
-                SlopeHit sh = slopeCollide(x, y, false, climbEps, frameSpeed);
-                if (sh.any) {
-                    if (sh.climbed) {
-                        y = sh.y;
-                        if (vy <= 0) {
-                            vy = 0;
-                            gr = true;
-                            rate = sh.rate;
-                        }
-                    } else {
-                        y = sh.y;
-                        if (vy > 0) vy = 0;
-                    }
-                }
-            }
-            if (y <= 0) {
-                y = 0;
-                vy = 0;
-                gr = true;
-                rate = 0.f;
-            }
-            if (hitSpike(x, y)) {
-                *why = "spike";
-                return false;
             }
         }
+
+        // 3) grounded: follow the ground down (down-slopes) or leave it.
+        if (wasGr && vy <= 0) {
+            float r = 0.f;
+            float top = supportTop(x, y, frameSpeed, &r);
+            if (rate > 0.f && r <= 0.f) {
+                gr = false;
+                vy = rate * kSlopeLaunch;
+                rate = 0.f;
+            } else if (y - top <= climbEps && y >= top - 1e-4f &&
+                       (top > 0.f || y <= climbEps || r != 0.f || y - top < 1e-4f)) {
+                y = top;
+                vy = 0;
+                gr = true;
+                rate = r;
+            } else {
+                gr = false;
+                vy = rate;
+                rate = 0.f;
+            }
+        }
+
+        // 4) gravity and vertical movement.
+        vy -= kG / kSub;
+        y += vy / kSub;
+        gr = false;
+        float blkTop = 0.f, blkBot = 0.f;
+        if (hitSolid(x, y, &blkTop, &blkBot)) {
+            if (vy <= 0) {
+                y = blkTop;
+                vy = 0;
+                gr = true;
+            } else {
+                y = blkBot - 1.f;
+                vy = 0;
+            }
+        }
+        if (!slopes.empty()) {
+            SlopeHit sh = slopeCollide(x, y, false, climbEps, frameSpeed);
+            if (sh.any) {
+                if (sh.climbed) {
+                    y = sh.y;
+                    if (vy <= 0) {
+                        vy = 0;
+                        gr = true;
+                        rate = sh.rate;
+                    }
+                } else {
+                    y = sh.y;
+                    if (vy > 0) vy = 0;
+                }
+            }
+        }
+        if (y <= 0) {
+            y = 0;
+            vy = 0;
+            gr = true;
+            rate = 0.f;
+        }
+        if (hitSpike(x, y)) {
+            *why = "spike";
+            return false;
+        }
+
         s.y = std::round(y * 10000.f) / 10000.f;
         s.vy = std::round(vy * 10000.f) / 10000.f;
         s.gr = gr;
         s.rate = gr ? rate : 0.f;
+
+        // Pads and orbs are resolved after movement, in the collision phase.
+        detectPadContacts(s, pads, padCol, x, s.y);
+        detectOrbContacts(s, orbs, orbCol, x, s.y);
         return true;
     };
 
     std::vector<State> cur(1), nxt;
     cur.front().usedOrbs.resize((orbs.size() + 63) / 64);
+    cur.front().touchingOrbs.resize((orbs.size() + 63) / 64);
     cur.front().usedPads.resize((pads.size() + 63) / 64);
     std::size_t transitions = 0;
     for (int f = 0; f < frames; ++f) {
-        nxt.clear();
-        std::unordered_set<StateKey, StateKeyHash> seen;
-        const char* lastWhy = "spike";
-        bool stateLimitReached = false;
-        for (auto const& st : cur) {
-            for (int p = 0; p < 2; ++p) {
-                bool press = p == 1;
-                if (press && !st.gr && orbHere(xs[f], st.y, st) < 0) continue;
+        const float dx = (xs[f + 1] - xs[f]) / kSub;
+        for (int substep = 0; substep < kSub; ++substep) {
+            const float stepX = xs[f] + dx * (substep + 1);
+            nxt.clear();
+            std::unordered_set<StateKey, StateKeyHash> seen;
+            const char* lastWhy = "spike";
+            bool stateLimitReached = false;
+            for (auto const& st : cur) {
+                // A fresh press is possible only when the button is up; while held, the
+                // alternative action is a release. No action preserves the current state.
+                for (int choice = 0; choice < 2; ++choice) {
+                    const int action = st.jumpHeld
+                        ? (choice == 0 ? 0 : 2)
+                        : (choice == 0 ? 0 : 1);
 
-                if (transitions >= transitionBudget) {
-                    res.incomplete = true;
-                    res.workLimited = true;
-                    res.failX = xs[f] + 0.5f;
-                    res.why = "search workload limit";
-                    return res;
-                }
-                ++transitions;
-                res.exploredTransitions = transitions;
-
-                State ns = st;
-                const char* why = "spike";
-                if (!step(ns, press, f, &why)) {
-                    lastWhy = why;
-                    continue;
-                }
-                if (seen.insert(stateKey(ns)).second) {
-                    // Stop as soon as one state beyond the cap is discovered. This bounds
-                    // both nxt and seen; resizing after the full expansion was too late.
-                    if (nxt.size() >= kMaxStatesPerFrame) {
+                    if (transitions >= transitionBudget) {
                         res.incomplete = true;
-                        stateLimitReached = true;
-                        break;
+                        res.workLimited = true;
+                        res.failX = stepX + 0.5f;
+                        res.why = "search workload limit";
+                        return res;
                     }
-                    nxt.push_back(ns);
+                    ++transitions;
+                    res.exploredTransitions = transitions;
+
+                    State ns = st;
+                    const char* why = "spike";
+                    if (!stepSubstep(ns, f, substep, action, &why)) {
+                        lastWhy = why;
+                        continue;
+                    }
+                    if (seen.insert(stateKey(ns)).second) {
+                        if (nxt.size() >= kMaxStatesPerStep) {
+                            res.incomplete = true;
+                            stateLimitReached = true;
+                            break;
+                        }
+                        nxt.push_back(ns);
+                    }
                 }
+                if (stateLimitReached) break;
             }
-            if (stateLimitReached) break;
+            if (nxt.empty()) {
+                res.ok = false;
+                res.failX = stepX + 0.5f;
+                res.why = lastWhy;
+                return res;
+            }
+            cur.swap(nxt);
+            if (stateLimitReached) {
+                res.failX = stepX + 0.5f;
+                res.why = "search state limit";
+                return res;
+            }
         }
-        if (nxt.empty()) {
-            res.ok = false;
-            res.failX = xs[f] + 0.5f;
-            res.why = lastWhy;
-            return res;
-        }
-        cur.swap(nxt);
     }
     res.ok = true;
     return res;
