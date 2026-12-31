@@ -231,7 +231,44 @@ inline long long key(int x, int y) {
 struct Thing {
     int x, y;
     float power;
+    Rect rect;
 };
+
+// Runtime scanner measurements from GD 2.2.144 after GameObject::customSetup().
+// The zero-radius collision path in 2.2081 checks the object's getObjectRect()
+// against the player's rectangle, so these measured rectangles are the relevant
+// activation bounds for the supported jump orbs and pads.
+inline Rect activationRectFor(const std::string& name, int gx, int gy, bool orb) {
+    float width = 36.f;
+    float height = 36.f;
+
+    if (!orb) {
+        const int id = idOfName(name);
+        if (name == "yellow_pad" || id == 35) {
+            width = 25.f; height = 4.f;
+        } else if (name == "pink_pad" || id == 140) {
+            width = 25.f; height = 5.f;
+        } else if (name == "red_pad" || id == 1332) {
+            width = 29.f; height = 7.f;
+        }
+    }
+
+    const float cx = static_cast<float>(gx) + 0.5f;
+    const float cy = static_cast<float>(gy) + 0.5f;
+    return {
+        cx - width / 60.f,
+        cy - height / 60.f,
+        cx + width / 60.f,
+        cy + height / 60.f
+    };
+}
+
+// The cube's current simplified collision box is one 30x30 grid cell.
+inline bool overlapsPlayerRect(const Rect& objectRect, float playerX, float playerY) {
+    constexpr float e = 1e-6f;
+    return playerX < objectRect.x1 - e && playerX + 1.f > objectRect.x0 + e &&
+           playerY < objectRect.y1 - e && playerY + 1.f > objectRect.y0 + e;
+}
 
 // A right-triangle slope inside the box [x, x+w] x [y, y+h] (cells). rot 0: rises to the right,
 // 90: falls to the right (floor slopes); 180, 270: the same shapes on the ceiling.
@@ -367,14 +404,14 @@ inline Result check(
             ++res.approx; // the simplified deadly envelope is approximate even with measured outer dimensions
         } else if (orbPower(o.name) > 0.f) {
             res.assumesDefaultOneShot = true;
-            ++res.approx; // orb activation window is represented by a simplified proximity test
+            ++res.approx; // measured object rect; player-box and physical-step timing remain simplified
             orbCol[o.x].push_back(static_cast<int>(orbs.size()));
-            orbs.push_back({o.x, o.y, orbPower(o.name)});
+            orbs.push_back({o.x, o.y, orbPower(o.name), activationRectFor(o.name, o.x, o.y, true)});
         } else if (padPower(o.name) > 0.f) {
             res.assumesDefaultOneShot = true;
-            ++res.approx; // pad activation geometry is represented by a simplified overlap test
+            ++res.approx; // measured object rect; player-box and physical-step timing remain simplified
             padCol[o.x].push_back(static_cast<int>(pads.size()));
-            pads.push_back({o.x, o.y, padPower(o.name)});
+            pads.push_back({o.x, o.y, padPower(o.name), activationRectFor(o.name, o.x, o.y, false)});
         } else if (speedUnits(o.name) > 0.f) {
             ++res.approx; // portal activation is simplified to an x-coordinate crossing
             speedPts.push_back({o.x, speedUnits(o.name) / 30.f / 60.f});
@@ -577,7 +614,7 @@ inline Result check(
             for (int i : it->second) {
                 if (wasActivated(state.usedOrbs, i)) continue;
                 auto const& o = orbs[i];
-                if (std::fabs(o.x + 0.5f - (x0 + 0.5f)) < 0.8f && std::fabs(o.y + 0.5f - (y + 0.5f)) < 0.8f) return i;
+                if (overlapsPlayerRect(o.rect, x0, y)) return i;
             }
         }
         return -1;
@@ -605,7 +642,7 @@ inline Result check(
                 for (int i : it->second) {
                     if (wasActivated(s.usedPads, i)) continue;
                     auto const& p = pads[i];
-                    if (std::fabs(p.x + 0.5f - (x0 + 0.5f)) < 0.6f && y < p.y + 0.5f && y + 1 > p.y) {
+                    if (overlapsPlayerRect(p.rect, x0, y)) {
                         vy = kV0 * p.power;
                         gr = false;
                         markActivated(s.usedPads, i);
