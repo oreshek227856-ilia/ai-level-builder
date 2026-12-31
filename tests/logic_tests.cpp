@@ -113,7 +113,29 @@ int main() {
     const Result pad = check({Obj{"yellow_pad", 5, 0, 0}}, 0.f);
     expect(pad.assumesDefaultOneShot,
            "pad checks disclose that Multi Activate is not represented by the current input");
-    expect(orb.approx > 0, "orb activation window is marked approximate");
+    expect(orb.approx > 0, "orb activation timing/player-box model is marked approximate");
+
+    const Rect yellowOrbRect = lb::sim::detail::activationRectFor("yellow_orb", 5, 0, true);
+    expect(std::fabs((yellowOrbRect.x1 - yellowOrbRect.x0) - 1.2f) < 1e-5f &&
+           std::fabs((yellowOrbRect.y1 - yellowOrbRect.y0) - 1.2f) < 1e-5f,
+           "yellow orb activation rectangle uses the measured 36x36 game-unit box");
+    expect(lb::sim::detail::overlapsPlayerRect(yellowOrbRect, 6.05f, 0.f),
+           "cube box overlaps the measured orb rectangle at a 1.05-cell center offset");
+    expect(!lb::sim::detail::overlapsPlayerRect(yellowOrbRect, 6.11f, 0.f),
+           "cube box does not overlap the measured orb rectangle beyond the 1.1-cell boundary");
+
+    const Rect yellowPadRect = lb::sim::detail::activationRectFor("yellow_pad", 5, 0, false);
+    const Rect pinkPadRect = lb::sim::detail::activationRectFor("id140", 5, 0, false);
+    const Rect redPadRect = lb::sim::detail::activationRectFor("id1332", 5, 0, false);
+    expect(std::fabs((yellowPadRect.x1 - yellowPadRect.x0) - (25.f / 30.f)) < 1e-5f &&
+           std::fabs((yellowPadRect.y1 - yellowPadRect.y0) - (4.f / 30.f)) < 1e-5f,
+           "yellow pad uses its measured 25x4 activation rectangle");
+    expect(std::fabs((pinkPadRect.x1 - pinkPadRect.x0) - (25.f / 30.f)) < 1e-5f &&
+           std::fabs((pinkPadRect.y1 - pinkPadRect.y0) - (5.f / 30.f)) < 1e-5f,
+           "pink pad uses its measured 25x5 activation rectangle");
+    expect(std::fabs((redPadRect.x1 - redPadRect.x0) - (29.f / 30.f)) < 1e-5f &&
+           std::fabs((redPadRect.y1 - redPadRect.y0) - (7.f / 30.f)) < 1e-5f,
+           "red pad uses its measured 29x7 activation rectangle");
 
     const Result rawYellowOrb = check({Obj{"id36", 5, 0, 0}}, 0.f);
     expect(rawYellowOrb.skipped.empty() && rawYellowOrb.approx > 0,
