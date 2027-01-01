@@ -399,11 +399,13 @@ inline void clearTouchedOrbs(State& state) {
     std::fill(state.touchingOrbs.begin(), state.touchingOrbs.end(), std::uint64_t{0});
 }
 
-// Resolve pads and orbs in one ordered collision pass. The game iterates its
-// collision-object list once and dispatches pad/ring handlers from that list;
-// processing every pad before every orb would produce the wrong final velocity
-// when both overlap the player. Entries retain their source order within a grid
-// column; columns are visited left-to-right as the simulator's broad phase.
+// Resolve pads and orbs in one combined pass. The game dispatches pad/ring
+// handlers while iterating its collision-object list, so processing every pad
+// before every orb would be incorrect when both overlap the player. This
+// simulator currently approximates that list using input order within each
+// x-column and visits columns left-to-right. The engine separately sorts each
+// collision section by an internal object field; its mapping to level-input
+// order is not yet established, so simultaneous cross-column contacts can differ.
 inline void detectActivationContacts(
     State& state,
     const std::vector<Thing>& orbs,
