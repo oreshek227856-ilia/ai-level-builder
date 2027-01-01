@@ -139,6 +139,9 @@ int main() {
     expect(std::fabs((yellowPadRect.x1 - yellowPadRect.x0) - (25.f / 30.f)) < 1e-5f &&
            std::fabs((yellowPadRect.y1 - yellowPadRect.y0) - (4.f / 30.f)) < 1e-5f,
            "yellow pad uses its measured 25x4 activation rectangle");
+    const float expectedPadCenterY = 0.5f - (12.f / 30.f);
+    expect(std::fabs((yellowPadRect.y0 + yellowPadRect.y1) * 0.5f - expectedPadCenterY) < 1e-5f,
+           "yellow pad activation rectangle includes the editor's 12-unit placement drop");
     expect(std::fabs((pinkPadRect.x1 - pinkPadRect.x0) - (25.f / 30.f)) < 1e-5f &&
            std::fabs((pinkPadRect.y1 - pinkPadRect.y0) - (5.f / 30.f)) < 1e-5f,
            "pink pad uses its measured 25x5 activation rectangle");
