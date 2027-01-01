@@ -259,7 +259,11 @@ inline Rect activationRectFor(const std::string& name, int gx, int gy, bool orb)
     }
 
     const float cx = static_cast<float>(gx) + 0.5f;
-    const float cy = static_cast<float>(gy) + 0.5f;
+    // Colors.hpp shifts pad objects 12 game units below the requested grid-cell centre.
+    // The scanner measured zero centre offset inside the native pad hitbox.
+    constexpr float kPadPlacementDrop = 12.f;
+    const float cy = static_cast<float>(gy) + 0.5f -
+        (orb ? 0.f : kPadPlacementDrop / 30.f);
     return {
         cx - width / 60.f,
         cy - height / 60.f,
